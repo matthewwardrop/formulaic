@@ -1009,3 +1009,15 @@ def test_contrasts_state():
         ContrastsState(contr.helmert(), ["a", "b", "c"]).get_coefficient_matrix(),
         contr.helmert().get_coefficient_matrix(["a", "b", "c"]),
     )
+
+
+class TestCustomContrastsValidation:
+    @pytest.mark.parametrize(
+        "contrasts",
+        ["bogus", 123, [1, 2], [], {}],
+    )
+    def test_invalid_contrasts_raise_value_error(self, contrasts):
+        # These used to crash with a bare `IndexError: tuple index out of
+        # range` when the resulting 0/1-dimensional array was indexed.
+        with pytest.raises(ValueError, match="Custom contrasts must be"):
+            contr.custom(contrasts)

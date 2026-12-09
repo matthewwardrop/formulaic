@@ -870,6 +870,14 @@ class CustomContrasts(Contrasts):
         else:
             contrasts = numpy.array(contrasts)
 
+        if contrasts.ndim != 2:
+            raise ValueError(
+                "Custom contrasts must be a dictionary mapping contrast names "
+                "to weight vectors, or a two-dimensional array with one row "
+                f"per level and one column per contrast; got an array with "
+                f"shape {contrasts.shape}."
+            )
+
         if names is not None and len(names) != contrasts.shape[1]:
             raise ValueError(
                 "Names must be aligned with the columns of the contrast array."
