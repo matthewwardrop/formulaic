@@ -268,3 +268,25 @@ class TestLinearConstraintParser:
             ),
         ):
             LinearConstraintParser(self.COLUMNS).get_matrix("a / b")
+        with pytest.raises(
+            RuntimeError,
+            match=re.escape(
+                "The interaction operator ':' can only join variable names in linear constraints."
+            ),
+        ):
+            LinearConstraintParser(["a:b", "b"]).get_matrix("2:b = 0")
+
+    def test_interaction_names(self):
+        lc = LinearConstraints.from_spec(
+            "a:b = 0, 2 * a:b - 3 * C(g)[T.b]:x = 1, a:b:c = 0",
+            variable_names=["Intercept", "a", "b", "a:b", "C(g)[T.b]:x", "a:b:c"],
+        )
+        assert numpy.allclose(
+            lc.constraint_matrix,
+            [
+                [0, 0, 0, 1, 0, 0],
+                [0, 0, 0, 2, -3, 0],
+                [0, 0, 0, 0, 0, 1],
+            ],
+        )
+        assert numpy.allclose(lc.constraint_values, [0, 1, 0])

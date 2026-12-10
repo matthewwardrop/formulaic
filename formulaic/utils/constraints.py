@@ -369,7 +369,9 @@ class ScaledFactor:
         return f"{self.scale}*{self.factor}"  # pragma: no cover
 
 
-class ConstraintOperatorResolver(OperatorResolver):  # pylint: disable=unnecessary-lambda
+class ConstraintOperatorResolver(
+    OperatorResolver
+):  # pylint: disable=unnecessary-lambda
     """
     The default constraint `OperatorResolver` implementation.
 
@@ -471,6 +473,25 @@ class ConstraintOperatorResolver(OperatorResolver):  # pylint: disable=unnecessa
                 "The right-hand operand must be a scalar in linear constraint division operations."
             )
 
+        def join_interaction(
+            terms_left: set[ScaledFactor], terms_right: set[ScaledFactor]
+        ) -> set[ScaledFactor]:
+            if len(terms_left) == 1 and len(terms_right) == 1:
+                left = next(iter(terms_left))
+                right = next(iter(terms_right))
+                if (
+                    isinstance(left.factor, Factor)
+                    and isinstance(right.factor, Factor)
+                    and left.scale == 1
+                    and right.scale == 1
+                ):
+                    return {
+                        ScaledFactor(Factor(f"{left.factor.expr}:{right.factor.expr}"))
+                    }
+            raise RuntimeError(
+                "The interaction operator ':' can only join variable names in linear constraints."
+            )
+
         return [
             Operator(
                 ",",
@@ -533,5 +554,12 @@ class ConstraintOperatorResolver(OperatorResolver):  # pylint: disable=unnecessa
                 precedence=200,
                 associativity="left",
                 to_terms=lambda lhs, rhs: div_terms(lhs, rhs),
+            ),
+            Operator(
+                ":",
+                arity=2,
+                precedence=300,
+                associativity="left",
+                to_terms=lambda lhs, rhs: join_interaction(lhs, rhs),
             ),
         ]
