@@ -213,6 +213,9 @@ class TestLinearConstraintParser:
         "a + 3 * (a + b - b) / 3 = a": ([[1, 0, 0, 0]], [0]),
         "a + a": ([[2, 0, 0, 0]], [0]),
         "a = 10": ([[1, 0, 0, 0]], [10]),
+        "((a = 1))": ([[1, 0, 0, 0]], [1]),
+        "(a = 1), b = 2": ([[1, 0, 0, 0], [0, 1, 0, 0]], [1, 2]),
+        "(a = 1, b = 2)": ([[1, 0, 0, 0], [0, 1, 0, 0]], [1, 2]),
         "a + b = 10": ([[1, 1, 0, 0]], [10]),
         "a + b - 10": ([[1, 1, 0, 0]], [10]),
         "a + b - 10 = 0": ([[1, 1, 0, 0]], [10]),
@@ -268,3 +271,23 @@ class TestLinearConstraintParser:
             ),
         ):
             LinearConstraintParser(self.COLUMNS).get_matrix("a / b")
+
+    @pytest.mark.parametrize(
+        "spec",
+        [
+            "a = b = c",
+            "a = b = c = 0",
+            "a = 1 = 2",
+            "(a = b) = c",
+            "a = (b = c)",
+            "2 * (a = b)",
+            "(a = 1) + (b = 2)",
+            "a = b, c = d = 0",
+        ],
+    )
+    def test_chained_or_nested_equals(self, spec):
+        with pytest.raises(
+            FormulaSyntaxError,
+            match=re.escape("Operator `=` is incorrectly used."),
+        ):
+            LinearConstraintParser(self.COLUMNS).get_matrix(spec)
