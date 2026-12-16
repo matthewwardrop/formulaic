@@ -7,6 +7,7 @@ import pandas
 import scipy.sparse
 
 from formulaic.materializers.types.factor_values import FactorValues
+from formulaic.utils.sparse import SparseColumns
 
 
 def propagate_metadata(func: Callable) -> Callable:
@@ -61,12 +62,17 @@ def _(data: numpy.ndarray) -> Union[numpy.ndarray, dict[Hashable, numpy.ndarray]
 
 @as_columns.register
 @propagate_metadata
-def _(data: scipy.sparse.csc_matrix) -> dict[Hashable, scipy.sparse.spmatrix]:
+def _(data: scipy.sparse.csc_matrix) -> SparseColumns:
+    matrix = data.__wrapped__ if isinstance(data, FactorValues) else data
+    column_indices: dict[Hashable, int]
     if (
         hasattr(data, "__formulaic_metadata__")
         and data.__formulaic_metadata__.column_names
     ):
         column_names = data.__formulaic_metadata__.column_names
+        column_indices = {column_names[i]: i for i in range(matrix.shape[1])}
+        is_identity = len(column_indices) == matrix.shape[1]
     else:
-        column_names = list(range(data.shape[1]))
-    return {column_names[i]: data[:, i] for i in range(data.shape[1])}
+        column_indices = {i: i for i in range(matrix.shape[1])}
+        is_identity = True
+    return SparseColumns(matrix, column_indices, is_identity=is_identity)

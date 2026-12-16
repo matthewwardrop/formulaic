@@ -16,6 +16,7 @@ from typing import (
     cast,
 )
 
+import scipy.sparse as spsparse
 from interface_meta import InterfaceMeta, inherit_docs
 
 from formulaic.errors import (
@@ -34,6 +35,7 @@ from formulaic.transforms import TRANSFORMS
 from formulaic.utils.cast import as_columns
 from formulaic.utils.layered_mapping import LayeredMapping
 from formulaic.utils.null_handling import find_nulls
+from formulaic.utils.sparse import SparseColumns
 from formulaic.utils.stateful_transforms import stateful_eval
 from formulaic.utils.variables import Variable
 
@@ -260,7 +262,7 @@ class FormulaMaterializer(metaclass=FormulaMaterializerMeta):
         # Step 2: Generate the columns which will be collated into the full matrix
         cols = []
         for term, scoped_terms in scoped_terms_for_terms:
-            scoped_cols = {}
+            scoped_cols: dict[str, Any] = {}
             for scoped_term in scoped_terms:
                 if not scoped_term.factors:
                     scoped_cols["Intercept"] = (
@@ -268,21 +270,25 @@ class FormulaMaterializer(metaclass=FormulaMaterializerMeta):
                         * self._encode_constant(1, None, {}, spec, drop_rows)
                     )
                 else:
-                    scoped_cols.update(
-                        self._get_columns_for_term(
-                            [
-                                self._encode_evaled_factor(
-                                    scoped_factor.factor,
-                                    spec,
-                                    drop_rows,
-                                    reduced_rank=scoped_factor.reduced,
-                                )
-                                for scoped_factor in scoped_term.factors
-                            ],
-                            spec=spec,
-                            scale=scoped_term.scale,
-                        )
+                    term_cols = self._get_columns_for_term(
+                        [
+                            self._encode_evaled_factor(
+                                scoped_factor.factor,
+                                spec,
+                                drop_rows,
+                                reduced_rank=scoped_factor.reduced,
+                            )
+                            for scoped_factor in scoped_term.factors
+                        ],
+                        spec=spec,
+                        scale=scoped_term.scale,
                     )
+                    if not scoped_cols and isinstance(term_cols, SparseColumns):
+                        scoped_cols = term_cols
+                    else:
+                        if isinstance(scoped_cols, SparseColumns):
+                            scoped_cols = scoped_cols.copy()
+                        scoped_cols.update(term_cols)
             cols.append((term, scoped_terms, scoped_cols))
 
         # Step 3: Populate remaining model spec fields
@@ -302,12 +308,8 @@ class FormulaMaterializer(metaclass=FormulaMaterializerMeta):
 
         # Step 4: Collate factors into one ModelMatrix
         return ModelMatrix(
-            self._combine_columns(
-                [
-                    (name, values)
-                    for term, scoped_terms, scoped_cols in cols
-                    for name, values in scoped_cols.items()
-                ],
+            self._combine_term_columns(
+                cols,
                 spec=spec,
                 drop_rows=drop_rows,
             ),
@@ -837,6 +839,10 @@ class FormulaMaterializer(metaclass=FormulaMaterializerMeta):
         else:
             name_format = FactorValuesMetadata.format
 
+        raw_values = values.__wrapped__ if isinstance(values, FactorValues) else values
+        if isinstance(raw_values, SparseColumns) and raw_values._overrides is None:
+            return raw_values.rename_columns(name, name_format)
+
         flattened = {}
         for subfield, value in values.items():
             if isinstance(subfield, str) and subfield.startswith("__"):
@@ -914,10 +920,20 @@ class FormulaMaterializer(metaclass=FormulaMaterializerMeta):
                         f"Term `{col_spec[0]}` has generated insufficient columns compared to specification: generated {list(scoped_cols)}, expecting {target_cols}."
                     )
                 scoped_cols = {name: col for name in target_cols}
+            elif list(scoped_cols) == target_cols:
+                yield (col_spec[0], col_spec[1], scoped_cols)
+                continue
             elif set(scoped_cols) != set(target_cols):
                 raise FactorEncodingError(
                     f"Term `{col_spec[0]}` has generated columns that are inconsistent with specification: generated {list(scoped_cols)}, expecting {target_cols}."
                 )
+
+            if (
+                isinstance(scoped_cols, SparseColumns)
+                and scoped_cols._overrides is None
+            ):
+                yield (col_spec[0], col_spec[1], scoped_cols.reorder(target_cols))
+                continue
 
             yield (
                 col_spec[0],
@@ -951,6 +967,41 @@ class FormulaMaterializer(metaclass=FormulaMaterializerMeta):
                 operator.mul, (p[1] for p in product)
             )
         return out
+
+    def _combine_term_columns(
+        self,
+        cols: Sequence[tuple[Term, Iterable[ScopedTerm], dict[str, Any]]],
+        spec: ModelSpec,
+        drop_rows: Sequence[int],
+    ) -> Any:
+        return self._combine_columns(
+            [
+                (name, values)
+                for term, scoped_terms, scoped_cols in cols
+                for name, values in scoped_cols.items()
+            ],
+            spec=spec,
+            drop_rows=drop_rows,
+        )
+
+    def _combine_sparse_term_columns(
+        self,
+        cols: Sequence[tuple[Term, Iterable[ScopedTerm], dict[str, Any]]],
+        spec: ModelSpec,
+        drop_rows: Sequence[int],
+    ) -> spsparse.csc_matrix:
+        blocks = []
+        for _, _, scoped_cols in cols:
+            if isinstance(scoped_cols, SparseColumns):
+                if len(scoped_cols) > 0:
+                    blocks.append(scoped_cols.to_csc_matrix())
+            else:
+                blocks.extend(scoped_cols.values())
+        if not blocks:
+            return self._combine_columns([], spec=spec, drop_rows=drop_rows)
+        if len(blocks) == 1 and type(blocks[0]) is spsparse.csc_matrix:
+            return blocks[0].copy()
+        return spsparse.hstack(blocks, format="csc")
 
     @abstractmethod
     def _combine_columns(
