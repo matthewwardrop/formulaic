@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import functools
 import itertools
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any, cast
 
 import numpy
@@ -12,11 +12,14 @@ from interface_meta import override
 
 from formulaic.utils.cast import as_columns
 from formulaic.utils.null_handling import drop_rows as drop_nulls
+from formulaic.utils.sparse import get_sparse_columns_for_term
 
 from .base import FormulaMaterializer
 
 if TYPE_CHECKING:  # pragma: no cover
+    from formulaic.materializers.types import ScopedTerm
     from formulaic.model_spec import ModelSpec
+    from formulaic.parser.types import Term
 
 
 class PandasMaterializer(FormulaMaterializer):
@@ -110,6 +113,9 @@ class PandasMaterializer(FormulaMaterializer):
     def _get_columns_for_term(
         self, factors: list[dict[str, Any]], spec: ModelSpec, scale: float = 1
     ) -> dict[str, Any]:
+        if spec.output == "sparse":
+            return get_sparse_columns_for_term(factors, scale=scale)
+
         out = {}
 
         names = [
@@ -127,38 +133,34 @@ class PandasMaterializer(FormulaMaterializer):
         if solo_factors:
             for index in reversed(indices):
                 factors.pop(index)
-            if spec.output == "sparse":
-                factors.append(
-                    {
-                        ":".join(solo_factors): functools.reduce(
-                            spsparse.csc_matrix.multiply, solo_factors.values()
-                        )
-                    }
-                )
-            else:
-                factors.append(
-                    {
-                        ":".join(solo_factors): functools.reduce(
-                            numpy.multiply,
-                            (numpy.asanyarray(p) for p in solo_factors.values()),
-                        )
-                    }
-                )
+            factors.append(
+                {
+                    ":".join(solo_factors): functools.reduce(
+                        numpy.multiply,
+                        (numpy.asanyarray(p) for p in solo_factors.values()),
+                    )
+                }
+            )
 
         for i, reversed_product in enumerate(
             itertools.product(*(factor.items() for factor in reversed(factors)))
         ):
-            if spec.output == "sparse":
-                out[names[i]] = scale * functools.reduce(
-                    spsparse.csc_matrix.multiply,
-                    (p[1] for p in reversed(reversed_product)),
-                )
-            else:
-                out[names[i]] = scale * functools.reduce(
-                    numpy.multiply,
-                    (numpy.array(p[1]) for p in reversed(reversed_product)),
-                )
+            out[names[i]] = scale * functools.reduce(
+                numpy.multiply,
+                (numpy.array(p[1]) for p in reversed(reversed_product)),
+            )
         return out
+
+    @override
+    def _combine_term_columns(
+        self,
+        cols: Sequence[tuple[Term, Iterable[ScopedTerm], dict[str, Any]]],
+        spec: ModelSpec,
+        drop_rows: Sequence[int],
+    ) -> Any:
+        if spec.output == "sparse":
+            return self._combine_sparse_term_columns(cols, spec, drop_rows)
+        return super()._combine_term_columns(cols, spec, drop_rows)
 
     @override
     def _combine_columns(
