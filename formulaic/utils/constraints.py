@@ -489,6 +489,9 @@ class ConstraintOperatorResolver(OperatorResolver):  # pylint: disable=unnecessa
                 precedence=-100,
                 associativity=None,
                 to_terms=lambda lhs, rhs: add_terms(lhs, negate_terms(rhs)),
+                accepts_context=lambda context: all(
+                    isinstance(c, Operator) and c.symbol == "," for c in context
+                ),
             ),
             Operator(
                 "+",

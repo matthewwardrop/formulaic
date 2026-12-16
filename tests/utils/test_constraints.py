@@ -268,3 +268,22 @@ class TestLinearConstraintParser:
             ),
         ):
             LinearConstraintParser(self.COLUMNS).get_matrix("a / b")
+
+    @pytest.mark.parametrize(
+        "spec",
+        [
+            "a = b = c",
+            "a = b = c = 0",
+            "a = 1 = 2",
+            "(a = b) = c",
+            "a = (b = c)",
+            "2 * (a = b)",
+            "a = b, c = d = 0",
+        ],
+    )
+    def test_chained_or_nested_equals(self, spec):
+        with pytest.raises(
+            FormulaSyntaxError,
+            match=re.escape("Operator `=` is incorrectly used."),
+        ):
+            LinearConstraintParser(self.COLUMNS).get_matrix(spec)
