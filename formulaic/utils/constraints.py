@@ -15,6 +15,7 @@ from typing import (
 
 import numpy
 
+from formulaic.errors import FormulaSyntaxError
 from formulaic.parser.algos.tokenize import tokenize
 from formulaic.parser.algos.tokens_to_ast import tokens_to_ast
 from formulaic.parser.types import (
@@ -230,13 +231,26 @@ class LinearConstraintParser:
             formula: The constraint formula for which an AST should be
                 generated.
         """
-        return cast(
-            Optional[ASTNode],
-            tokens_to_ast(
-                self.get_tokens(formula),
-                operator_resolver=self.operator_resolver,
-            ),
+        tree = tokens_to_ast(
+            self.get_tokens(formula), operator_resolver=self.operator_resolver
         )
+        if isinstance(tree, ASTNode) and isinstance(
+            self.operator_resolver, ConstraintOperatorResolver
+        ):
+            # Grouping parentheses are absent from the AST. An equality may
+            # stand alone or appear in a comma-separated list of constraints.
+            pending = [(tree, True)]
+            while pending:
+                node, at_constraint_level = pending.pop()
+                symbol = node.operator.symbol
+                if symbol == "=" and not at_constraint_level:
+                    raise FormulaSyntaxError("Operator `=` is incorrectly used.")
+                pending.extend(
+                    (arg, at_constraint_level and symbol == ",")
+                    for arg in node.args
+                    if isinstance(arg, ASTNode)
+                )
+        return cast(Optional[ASTNode], tree)
 
     def get_terms(
         self, formula: str
@@ -489,9 +503,6 @@ class ConstraintOperatorResolver(OperatorResolver):  # pylint: disable=unnecessa
                 precedence=-100,
                 associativity=None,
                 to_terms=lambda lhs, rhs: add_terms(lhs, negate_terms(rhs)),
-                accepts_context=lambda context: all(
-                    isinstance(c, Operator) and c.symbol == "," for c in context
-                ),
             ),
             Operator(
                 "+",
