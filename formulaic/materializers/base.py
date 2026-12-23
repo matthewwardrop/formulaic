@@ -145,7 +145,7 @@ class FormulaMaterializer(metaclass=FormulaMaterializerMeta):
         priority.
         """
         input_type = f"{data.__class__.__module__}.{data.__class__.__qualname__}"
-        if input_type in cls.REGISTER_OUTPUTS:
+        if input_type in cls.REGISTER_INPUTS:
             return True
         return False
 

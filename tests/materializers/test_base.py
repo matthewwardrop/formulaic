@@ -1,5 +1,6 @@
 import re
 
+import numpy
 import pandas
 import pyarrow
 import pytest
@@ -73,6 +74,25 @@ class TestFormulaMaterializer:
             ),
         ):
             FormulaMaterializer.for_data(pandas.DataFrame(), output="invalid_output")
+
+    def test_supports_input(self):
+        df = pandas.DataFrame({"a": [1, 2, 3]})
+        recarray = numpy.rec.array([(1,)], dtype=[("a", int)])
+
+        assert PandasMaterializer.SUPPORTS_INPUT(df) is True
+        assert PandasMaterializer.SUPPORTS_INPUT(recarray) is True
+        assert PandasMaterializer.SUPPORTS_INPUT("str") is False
+        assert PandasMaterializer.SUPPORTS_INPUT("pandas") is False
+        assert PandasMaterializer.SUPPORTS_INPUT("numpy") is False
+        assert PandasMaterializer.SUPPORTS_INPUT("sparse") is False
+
+        # Ensure SUPPORTS_INPUT checks REGISTER_INPUTS rather than REGISTER_OUTPUTS
+        class DummyMaterializer(FormulaMaterializer):
+            REGISTER_INPUTS = ("builtins.dict",)
+            REGISTER_OUTPUTS = ("builtins.str",)
+
+        assert DummyMaterializer.SUPPORTS_INPUT({}) is True
+        assert DummyMaterializer.SUPPORTS_INPUT("str") is False
 
     def test_defaults(self):
         assert (
