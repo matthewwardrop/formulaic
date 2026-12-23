@@ -338,3 +338,78 @@ def test_stateful_eval_nested_transforms_and_context():
     assert mm_pred.shape == (1, mm_fit.shape[1])
     assert mm_pred.model_spec.required_variables == {"x", "y"}
     assert mm_fit.model_spec.transform_state == saved_state
+
+
+def test_stateful_eval_duplicate_calls():
+    state = {}
+    assert (
+        stateful_eval(
+            "dummy_transform(data) + dummy_transform(data)",
+            {"dummy_transform": dummy_transform, "data": 3},
+            None,
+            state,
+            None,
+        )
+        == 6
+    )
+    assert state == {"dummy_transform(data)": {"data": 3}}
+    assert (
+        stateful_eval(
+            "dummy_transform(data) + dummy_transform(data)",
+            {"dummy_transform": dummy_transform, "data": 10},
+            None,
+            state,
+            None,
+        )
+        == 6
+    )
+
+    df_train = pandas.DataFrame({"x": [1.0, 2.0, 3.0]})
+    df_test = pandas.DataFrame({"x": [4.0, 5.0]})
+
+    mm_q = model_matrix("{Q('x') + Q('x')}", df_train)
+    assert numpy.allclose(mm_q["Q('x') + Q('x')"].to_numpy(), [2.0, 4.0, 6.0])
+
+    mm_scale_train = model_matrix("{scale(x) + scale(x)}", df_train)
+    expected_train = 2 * (df_train["x"] - df_train["x"].mean()) / df_train["x"].std()
+    assert numpy.allclose(
+        mm_scale_train["scale(x) + scale(x)"].to_numpy(), expected_train.to_numpy()
+    )
+
+    mm_scale_test = model_matrix(mm_scale_train.model_spec, df_test)
+    expected_test = 2 * (df_test["x"] - df_train["x"].mean()) / df_train["x"].std()
+    assert numpy.allclose(
+        mm_scale_test["scale(x) + scale(x)"].to_numpy(), expected_test.to_numpy()
+    )
+
+
+def test_stateful_eval_quotes_and_backslashes():
+    @stateful_transform
+    def echo(key, _state=None, _context=None):
+        if "seen" not in _state:
+            _state["seen"] = key
+        return _context[key]
+
+    for key in ["a'b", 'a"b', "a\\b"]:
+        state = {}
+        expr = f"echo({key!r})"
+        assert stateful_eval(expr, {"echo": echo, key: 7}, None, state, None) == 7
+        assert expr in state
+        assert state[expr] == {"seen": key}
+
+    df = pandas.DataFrame({"a'b": [1.0, 2.0], 'a"b': [3.0, 4.0], "a\\b": [5.0, 6.0]})
+
+    mm_single = model_matrix("""Q("a'b")""", df)
+    assert numpy.allclose(mm_single["""Q("a'b")"""].to_numpy(), [1.0, 2.0])
+
+    mm_double = model_matrix("""Q('a"b')""", df)
+    assert numpy.allclose(mm_double["""Q('a"b')"""].to_numpy(), [3.0, 4.0])
+
+    mm_backslash = model_matrix(r"Q('a\\b')", df)
+    assert numpy.allclose(mm_backslash[r"Q('a\\b')"].to_numpy(), [5.0, 6.0])
+
+
+def test_model_matrix_keyword_column_name():
+    df = pandas.DataFrame({"class": [1.0, numpy.e, numpy.e**2]})
+    mm = model_matrix("log(`class`)", df)
+    assert numpy.allclose(mm["log(`class`)"].to_numpy(), [0.0, 1.0, 2.0])

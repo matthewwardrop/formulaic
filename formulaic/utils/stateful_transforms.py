@@ -160,35 +160,50 @@ def stateful_eval(
         variables.update(get_expression_variables(code, env, aliases))
 
     # Extract the nodes of the graph that correspond to stateful transforms
-    stateful_nodes: dict[str, ast.Call] = {}
+    stateful_nodes: list[tuple[str, ast.Call]] = []
     for node in ast.walk(code):
         if _is_stateful_transform(node, env):
-            stateful_nodes[format_expr(node)] = cast(ast.Call, node)
+            stateful_nodes.append((format_expr(node), cast(ast.Call, node)))
 
     # Mutate stateful nodes to pass in state from a shared dictionary.
-    for name, node in stateful_nodes.items():
-        name = name.replace('"', r'\\\\"')
+    for name, node in stateful_nodes:
         if name not in state:
             state[name] = {}
         node.keywords.append(
             ast.keyword(
                 "_context",
-                ast.parse("__FORMULAIC_CONTEXT__", mode="eval").body,
+                ast.Name(id="__FORMULAIC_CONTEXT__", ctx=ast.Load()),
             )
         )
         node.keywords.append(
             ast.keyword(
                 "_metadata",
-                ast.parse(f'__FORMULAIC_METADATA__.get("{name}")', mode="eval").body,
+                ast.Call(
+                    func=ast.Attribute(
+                        value=ast.Name(id="__FORMULAIC_METADATA__", ctx=ast.Load()),
+                        attr="get",
+                        ctx=ast.Load(),
+                    ),
+                    args=[ast.Constant(value=name)],
+                    keywords=[],
+                ),
             )
         )
         node.keywords.append(
             ast.keyword(
-                "_state", ast.parse(f'__FORMULAIC_STATE__["{name}"]', mode="eval").body
+                "_state",
+                ast.Subscript(
+                    value=ast.Name(id="__FORMULAIC_STATE__", ctx=ast.Load()),
+                    slice=ast.Constant(value=name),
+                    ctx=ast.Load(),
+                ),
             )
         )
         node.keywords.append(
-            ast.keyword("_spec", ast.parse("__FORMULAIC_SPEC__", mode="eval").body)
+            ast.keyword(
+                "_spec",
+                ast.Name(id="__FORMULAIC_SPEC__", ctx=ast.Load()),
+            )
         )
 
     # Compile mutated AST

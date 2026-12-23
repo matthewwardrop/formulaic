@@ -93,7 +93,10 @@ def sanitize_variable_name(
         template: A template to use for sanitized names, which is mainly useful
             if you need to undo the sanitization by string replacement.
     """
-    if name.isidentifier() or keyword.iskeyword(name):
+    if not name:
+        raise ValueError("Variable name cannot be empty.")
+
+    if name.isidentifier() and not keyword.iskeyword(name):
         return name
 
     # Compute recognisable basename
@@ -103,7 +106,7 @@ def sanitize_variable_name(
 
     # Verify new name is not in env already, and if not add a random suffix.
     new_name = template.format(base_name)
-    while new_name in env or new_name in reserved_names:
+    while new_name in env or new_name in reserved_names or keyword.iskeyword(new_name):
         new_name = template.format(
             base_name
             + "_"
