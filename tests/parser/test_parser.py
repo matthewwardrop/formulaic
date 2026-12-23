@@ -350,6 +350,46 @@ class TestFormulaParser:
         ):
             DefaultFormulaParser().set_feature_flags({}).get_terms("x | y")
 
+    @pytest.mark.parametrize(
+        "flags",
+        [
+            DefaultFormulaParser.FeatureFlags.ALL,
+            DefaultFormulaParser.FeatureFlags.NONE,
+            DefaultFormulaParser.FeatureFlags.TWOSIDED,
+        ],
+    )
+    def test_pickleable_preserves_feature_flags(self, flags):
+        parser = DefaultFormulaParser(feature_flags=flags)
+        # Warm operator_table cache before pickling
+        assert parser.operator_resolver.operator_table
+        assert "operator_table" in parser.operator_resolver.__dict__
+
+        unpickled = pickle.loads(pickle.dumps(parser))
+
+        assert unpickled.feature_flags == flags
+        assert unpickled.operator_resolver.feature_flags == flags
+        assert "operator_table" not in unpickled.operator_resolver.__dict__
+
+        if DefaultFormulaParser.FeatureFlags.TWOSIDED in flags:
+            assert "lhs" in unpickled.get_terms("y ~ x")
+        else:
+            with pytest.raises(FormulaSyntaxError, match=r"disabled by parser"):
+                unpickled.get_terms("y ~ x")
+
+        if DefaultFormulaParser.FeatureFlags.MULTIPART in flags:
+            assert len(unpickled.get_terms("x | y")) == 2
+        else:
+            with pytest.raises(FormulaSyntaxError, match=r"disabled by parser"):
+                unpickled.get_terms("x | y")
+
+        if DefaultFormulaParser.FeatureFlags.MULTISTAGE in flags:
+            terms = unpickled.get_terms("[a ~ b]")
+            assert "deps" in terms
+            assert len(terms.deps) == 1
+        else:
+            with pytest.raises(FormulaSyntaxError, match=r"disabled by parser"):
+                unpickled.get_terms("[a ~ b]")
+
     def test_invalid_multistage_formula(self):
         with pytest.raises(
             NotImplementedError,
@@ -424,6 +464,25 @@ class TestDefaultOperatorResolver:
         resolver = pickle.load(o)
         assert "operator_table" not in resolver.__dict__
         assert resolver.operator_table
+
+    @pytest.mark.parametrize(
+        "flags",
+        [
+            DefaultFormulaParser.FeatureFlags.ALL,
+            DefaultFormulaParser.FeatureFlags.NONE,
+            DefaultFormulaParser.FeatureFlags.TWOSIDED,
+        ],
+    )
+    def test_pickleable_preserves_feature_flags(self, flags):
+        resolver = DefaultOperatorResolver(feature_flags=flags)
+        assert resolver.operator_table
+        assert "operator_table" in resolver.__dict__
+
+        unpickled = pickle.loads(pickle.dumps(resolver))
+
+        assert "operator_table" not in unpickled.__dict__
+        assert unpickled.feature_flags == flags
+        assert unpickled.operator_table
 
     def test_feature_flags(self):
         resolver = DefaultOperatorResolver(feature_flags=set())

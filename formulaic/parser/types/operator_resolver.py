@@ -132,6 +132,10 @@ class OperatorResolver(metaclass=abc.ABCMeta):
                 break
         return symbols
 
-    # The operator table cache may not be pickleable, so let's drop it.
+    # Cached properties derived from `operators` may not be pickleable, so let's drop them.
     def __getstate__(self) -> dict:
-        return {}
+        return {
+            k: v
+            for k, v in self.__dict__.items()
+            if k not in ("operator_table", "_operator_lengths")
+        }

@@ -1,8 +1,10 @@
+import pickle
 import re
 
 import pytest
 
 from formulaic.errors import FormulaParsingError, FormulaSyntaxError
+from formulaic.parser import DefaultFormulaParser, DefaultOperatorResolver
 from formulaic.parser.types import Operator, OperatorResolver, Token
 
 OPERATOR_PLUS = Operator("+", arity=2, precedence=100, fixity="infix")
@@ -85,3 +87,43 @@ class TestOperatorResolver:
             op_prefix_low,
             op_nullary,
         ]
+
+    def test_pickleable_drops_operator_table_and_preserves_state(self, resolver):
+        resolver.custom_attr = "keep-me"
+        assert resolver.operator_table
+        assert resolver._operator_lengths
+        assert "operator_table" in resolver.__dict__
+        assert "_operator_lengths" in resolver.__dict__
+
+        unpickled = pickle.loads(pickle.dumps(resolver))
+
+        assert "operator_table" not in unpickled.__dict__
+        assert "_operator_lengths" not in unpickled.__dict__
+        assert unpickled.custom_attr == "keep-me"
+        assert list(unpickled.resolve(Token("+")))[0][1][0].symbol == "+"
+        assert [ops[0].symbol for _, ops in unpickled.resolve(Token("**-"))] == [
+            "**",
+            "-",
+        ]
+
+    @pytest.mark.parametrize(
+        "flags",
+        [
+            DefaultFormulaParser.FeatureFlags.ALL,
+            DefaultFormulaParser.FeatureFlags.NONE,
+            DefaultFormulaParser.FeatureFlags.TWOSIDED,
+        ],
+    )
+    def test_pickleable_preserves_feature_flags(self, flags):
+        resolver = DefaultOperatorResolver(feature_flags=flags)
+        assert resolver.operator_table
+        assert resolver._operator_lengths
+        assert "operator_table" in resolver.__dict__
+        assert "_operator_lengths" in resolver.__dict__
+
+        unpickled = pickle.loads(pickle.dumps(resolver))
+
+        assert "operator_table" not in unpickled.__dict__
+        assert "_operator_lengths" not in unpickled.__dict__
+        assert unpickled.feature_flags == flags
+        assert unpickled.operator_table
