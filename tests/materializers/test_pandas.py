@@ -562,3 +562,30 @@ class TestPandasMaterializer:
         assert isinstance(mm, pandas.DataFrame)
         assert list(mm.columns) == ["x[a]", "x[b]", "y[T.d]", "z[T.f]"]
         assert mm.shape == (8, 4)
+
+    @pytest.mark.parametrize("ensure_full_rank", [False, True])
+    def test_constant_scaling(self, materializer, ensure_full_rank):
+        mm_num = materializer.get_model_matrix(
+            "0 + 2:a", ensure_full_rank=ensure_full_rank
+        )
+        assert list(mm_num.columns) == ["a"]
+        assert numpy.allclose(mm_num["a"], [2, 4, 6])
+
+        mm_cat = materializer.get_model_matrix(
+            "0 + 2:A", ensure_full_rank=ensure_full_rank
+        )
+        assert list(mm_cat.columns) == ["A[a]", "A[b]", "A[c]"]
+        assert numpy.allclose(mm_cat.values, numpy.diag([2.0, 2.0, 2.0]))
+
+        mm_cat_inter = materializer.get_model_matrix(
+            "0 + 2:A:B", ensure_full_rank=ensure_full_rank
+        )
+        assert mm_cat_inter.shape == (3, 9)
+        assert numpy.allclose(
+            mm_cat_inter.values.sum(axis=1),
+            [2.0, 2.0, 2.0],
+        )
+        assert numpy.allclose(
+            mm_cat_inter[["A[a]:B[a]", "A[b]:B[b]", "A[c]:B[c]"]].values,
+            numpy.diag([2.0, 2.0, 2.0]),
+        )
