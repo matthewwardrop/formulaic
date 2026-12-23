@@ -434,7 +434,15 @@ class SimpleFormula(
     def __setitem__(self, key: slice, value: Iterable[Term]) -> None: ...
 
     def __setitem__(self, key, value):  # type: ignore
-        self.__validate_terms([value])
+        if isinstance(key, slice):
+            if isinstance(value, str) or not isinstance(value, Iterable):
+                raise FormulaInvalidError(
+                    "Slice assignment to a `SimpleFormula` requires an iterable of `Term` instances."
+                )
+            value = list(value)
+            self.__validate_terms(value)
+        else:
+            self.__validate_terms([value])
         self.__terms[key] = value
         self._reorder()
 

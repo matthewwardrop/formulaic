@@ -330,6 +330,73 @@ class TestSimpleFormula:
         ):
             f[0] = "a"
 
+        # Slice assignment with ordering="degree"
+        f_deg = SimpleFormula(
+            [
+                Term((Factor("a"), Factor("b"))),
+                Term((Factor("c"),)),
+                Term((Factor("d"), Factor("e"), Factor("f"))),
+            ]
+        )
+        assert f_deg == ["c", "a:b", "d:e:f"]
+        # Replace with different length (2 items -> 1 item)
+        f_deg[0:2] = [Term((Factor("x"), Factor("y"), Factor("z"), Factor("w")))]
+        assert f_deg == ["d:e:f", "x:y:z:w"]
+        # Replace with different length (1 item -> 2 items) via generator
+        f_deg[0:1] = (
+            t for t in [Term((Factor("m"), Factor("n"))), Term((Factor("p"),))]
+        )
+        assert f_deg == ["p", "m:n", "x:y:z:w"]
+        # Extended slice assignment
+        f_deg[::2] = [Term((Factor("q"),)), Term((Factor("r"),))]
+        assert f_deg == ["q", "r", "m:n"]
+        with pytest.raises(ValueError):
+            f_deg[::2] = [Term((Factor("s"),))]
+        assert f_deg == ["q", "r", "m:n"]
+
+        # Slice assignment with ordering="none"
+        f_none = SimpleFormula(
+            [
+                Term((Factor("a"), Factor("b"))),
+                Term((Factor("c"),)),
+                Term((Factor("d"),)),
+            ],
+            _ordering="none",
+        )
+        # Different length replacement preserves position and order
+        f_none[0:1] = [
+            Term((Factor("x"), Factor("y"), Factor("z"))),
+            Term((Factor("w"),)),
+        ]
+        assert f_none == ["x:y:z", "w", "c", "d"]
+        # Generator iterable replacement
+        f_none[1:3] = (t for t in [Term((Factor("m"),))])
+        assert f_none == ["x:y:z", "m", "d"]
+        # Extended slice assignment
+        f_none[::2] = [Term((Factor("p"),)), Term((Factor("q"),))]
+        assert f_none == ["p", "m", "q"]
+        # Empty slice replacement removes elements
+        f_none[1:2] = []
+        assert f_none == ["p", "q"]
+
+        # Invalid slice assignments
+        for bad_value in [None, 123, "ab"]:
+            with pytest.raises(
+                FormulaInvalidError,
+                match=re.escape(
+                    "Slice assignment to a `SimpleFormula` requires an iterable of `Term` instances."
+                ),
+            ):
+                f_none[0:1] = bad_value
+        with pytest.raises(
+            FormulaInvalidError,
+            match=re.escape(
+                "All components of a `SimpleFormula` should be `Term` instances."
+            ),
+        ):
+            f_none[0:1] = [Term((Factor("k"),)), "not_a_term"]
+        assert f_none == ["p", "q"]
+
     def test_insertion_and_deletion(self):
         f = SimpleFormula([Term((Factor("a"), Factor("b"))), Term((Factor("c"),))])
         f.insert(0, Term([Factor(f) for f in "abcd"]))
