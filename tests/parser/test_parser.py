@@ -164,6 +164,7 @@ FORMULA_TO_TERMS = {
     "{ {'a': 1} }": ["1", "{'a': 1}"],
     r'f("a\"b)c")': ["1", "f('a\"b)c')"],
     "f({1: 2})": ["1", "f({1: 2})"],
+    "`~` + a": ["1", "~", "a"],
     # Wildcards
     ".": ["1", "a", "b", "c"],
     ".^2": ["1", "a", "a:b", "a:c", "b", "b:c", "c"],
@@ -172,6 +173,13 @@ FORMULA_TO_TERMS = {
         "lhs": ["a"],
         "rhs": ["1", "b", "c"],
     },
+    "a + b + c ~ .": {
+        "lhs": ["a", "b", "c"],
+        "rhs": ["1"],
+    },
+    "`~` + .": ["1", "~", "a", "b", "c"],
+    "a ~ + .": {"lhs": ["a"], "rhs": ["1", "b", "c"]},
+    "a ~ -b + .": {"lhs": ["a"], "rhs": ["1", "b", "c"]},
     # Operator collapsing
     "a | --b ~ c": {"lhs": (["a"], ["b"]), "rhs": ["1", "c"]},
     "a | ---b ~ c": {"lhs": (["a"], []), "rhs": ["1", "c"]},
@@ -184,10 +192,22 @@ FORMULA_TO_TERMS = {
 }
 
 FORMULA_TO_TERMS_NO_INTERCEPT = {
+    # Operator collapsing
     "a ~ --b": {"lhs": ["a"], "rhs": ["b"]},
     "a ~ ---b": {"lhs": ["a"], "rhs": []},
     "a ~ ++b": {"lhs": ["a"], "rhs": ["b"]},
     "a ~ +-b": {"lhs": ["a"], "rhs": []},
+    # Wildcards
+    ".": ["a", "b", "c"],
+    ".^2": ["a", "a:b", "a:c", "b", "b:c", "c"],
+    "~ .": ["a", "b", "c"],
+    "a ~ .": {"lhs": ["a"], "rhs": ["b", "c"]},
+    "a + b ~ .": {"lhs": ["a", "b"], "rhs": ["c"]},
+    "a + b + c ~ .": {"lhs": ["a", "b", "c"], "rhs": []},
+    "a ~ + .": {"lhs": ["a"], "rhs": ["b", "c"]},
+    "a ~ -b + .": {"lhs": ["a"], "rhs": ["b", "c"]},
+    "a ~ --.": {"lhs": ["a"], "rhs": ["b", "c"]},
+    "a ~ +b + .": {"lhs": ["a"], "rhs": ["b", "c"]},
 }
 
 PARSER = DefaultFormulaParser(feature_flags={"all"})
@@ -231,6 +251,10 @@ class TestFormulaParser:
     def test_invalid_formula_separation(self):
         with pytest.raises(FormulaParsingError):
             PARSER.get_terms("a ~ b ~ c")
+
+        assert list(PARSER.get_tokens("a | ~ b")) == ["a", "|", "~", "1", "+", "b"]
+        with pytest.raises(FormulaSyntaxError):
+            PARSER.get_terms("a | ~ b")
 
     def test_invalid_part_separation(self):
         with pytest.raises(FormulaParsingError):

@@ -19,6 +19,7 @@ from formulaic.utils.structured import Structured
 
 from .algos.sanitize_tokens import sanitize_tokens
 from .algos.tokenize import NUMERIC_LITERAL, tokenize
+from .algos.tokens_to_ast import CONTEXT_CLOSERS, CONTEXT_OPENERS
 from .types import (
     ASTNode,
     Factor,
@@ -107,6 +108,27 @@ class DefaultFormulaParser(FormulaParser):
         self.__post_init__()
         return self
 
+    def _find_rhs_index(self, tokens: list[Token]) -> int:
+        """
+        Find the top-level index of the tilde operator starting the
+        right hand side of the formula (or -1 if not found).
+        """
+        context: list[str] = []
+        for index, token in enumerate(tokens):
+            if token.kind is Token.Kind.CONTEXT:
+                if token.token in CONTEXT_OPENERS:
+                    context.append(token.token)
+                    continue
+                else:
+                    if not context or context[-1] != CONTEXT_CLOSERS[token.token]:
+                        return -1  # pragma: no cover ; should not happen
+                    context.pop()
+            if context:
+                continue
+            if token.kind is Token.Kind.OPERATOR and "~" in token.token:
+                return index
+        return -1
+
     def get_tokens_from_formula(
         self, formula: str, *, context: MutableMapping[str, Any]
     ) -> Iterable[Token]:
@@ -134,70 +156,50 @@ class DefaultFormulaParser(FormulaParser):
         tokens = sanitize_tokens(tokenize(formula))
 
         # Substitute "0" with "-1"
-        tokens = replace_tokens(
-            tokens, "0", [token_minus, token_one], kind=Token.Kind.VALUE
+        tokens = list(
+            replace_tokens(tokens, "0", [token_minus, token_one], kind=Token.Kind.VALUE)
         )
+
+        # Split LHS/RHS at top-level tilde (if present) and record LHS variables.
+        rhs_index = self._find_rhs_index(tokens)
+        lhs_tokens = tokens[:rhs_index] if rhs_index >= 0 else []
+        rhs_tokens = tokens[rhs_index:] if rhs_index >= 0 else tokens
+        if rhs_index >= 0 and (tilde_pos := rhs_tokens[0].token.index("~")) > 0:
+            tilde_token = rhs_tokens[0]
+            lhs_tokens.append(
+                tilde_token.copy_with_attrs(token=tilde_token.token[:tilde_pos])
+            )
+            rhs_tokens[0] = tilde_token.copy_with_attrs(
+                token=tilde_token.token[tilde_pos:]
+            )
+
+        context["__formulaic_variables_used_lhs__"] = [
+            variable for token in lhs_tokens for variable in token.required_variables
+        ]
 
         # Insert intercepts
         if self.include_intercept:
-            tokens = list(
-                insert_tokens_after(
-                    tokens,
+            if rhs_index < 0:
+                rhs_tokens = (
+                    [token_one, token_plus, *rhs_tokens] if rhs_tokens else [token_one]
+                )
+            tokens = [
+                *insert_tokens_after(
+                    lhs_tokens,
                     "~",
                     [token_one],
                     kind=Token.Kind.OPERATOR,
                     join_operator="+",
                     no_join_for_operators={"+", "-"},
-                )
-            )
-
-            def find_rhs_index(tokens: list[Token]) -> int:
-                """
-                Find the top-level index of the tilde operator starting the
-                right hand side of the formula (or -1 if not found).
-                """
-                from .algos.tokens_to_ast import CONTEXT_CLOSERS, CONTEXT_OPENERS
-
-                context = []
-                for index, token in enumerate(tokens):
-                    if token.kind is Token.Kind.CONTEXT:
-                        if token.token in CONTEXT_OPENERS:
-                            context.append(token.token)
-                            continue
-                        else:
-                            if (
-                                not context
-                                or context[-1] != CONTEXT_CLOSERS[token.token]
-                            ):
-                                return -1  # pragma: no cover ; should not happen
-                            context.pop()
-                    if context:
-                        continue
-                    if token.token == "~":  # noqa: S105
-                        return index
-                return -1
-
-            rhs_index = find_rhs_index(tokens) + 1
-            tokens = [
-                *(
-                    tokens[:rhs_index]
-                    if rhs_index > 0
-                    else ([token_one, token_plus] if len(tokens) > 0 else [token_one])
                 ),
                 *insert_tokens_after(
-                    tokens[rhs_index:],
-                    r"\|",
+                    rhs_tokens,
+                    r"~|\|",
                     [token_one],
                     kind=Token.Kind.OPERATOR,
                     join_operator="+",
                     no_join_for_operators={"+", "-"},
                 ),
-            ]
-
-            context["__formulaic_variables_used_lhs__"] = [
-                variable
-                for token in tokens[:rhs_index]
-                for variable in token.required_variables
             ]
 
         # Collapse inserted "+" and "-" operators to prevent unary issues.
