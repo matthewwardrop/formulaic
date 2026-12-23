@@ -1,9 +1,39 @@
 import re
 from collections.abc import Iterable
 from re import Pattern
+from typing import NamedTuple
 
 from ..types import Token
 from ..utils import exc_for_token
+
+NUMERIC_LITERAL = re.compile(
+    r"(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?P<exponent>[eE][+-]?[0-9]+)?"
+)
+
+QUOTE_STRING = "'\""
+QUOTE_OPERATOR = "%"
+QUOTE_NAME = "`"
+QUOTE_PYTHON_CODE = "{"
+QUOTE_PYTHON_AUTOUPGRADE = "(["
+QUOTE_CONTEXT_CLOSERS = ")]"
+QUOTE_STRIPPED_CLOSERS = "}`%"
+QUOTE_PYTHON_NESTED = "([{`'\""
+QUOTE_PYTHON_NESTING_ENDS = ")}]"
+QUOTE_CLOSERS = {
+    "(": ")",
+    "[": "]",
+    "{": "}",
+    "`": "`",
+    "'": "'",
+    '"': '"',
+    "%": "%",
+}
+
+
+class QuoteContext(NamedTuple):
+    char: str
+    closer: str
+    opener_index: int
 
 
 def tokenize(
@@ -23,7 +53,8 @@ def tokenize(
     functional implementation (rather than a class with methods), and so that is
     approach taken here.
 
-    Tokens outputted will have one of four kinds:
+    Tokens outputted will have one of five kinds:
+      - context: a token used to scope terms into a given context (e.g. `(`).
       - operator: an operator to be applied to other surrounding tokens (will
             always consist of non-word characters).
       - name: a name of a feature/variable to be lifted from the model matrix
@@ -35,9 +66,10 @@ def tokenize(
     formula string and:
       - ensure that portions quoted by one of : ', ", {}, %, and ` are correctly
         grouped into a token of the appropriate kind.
+      - report mismatched closing delimiters in embedded Python code.
       - ignore unquoted whitespace
-      - correctly distinguish users of (, ), [, and ] as grouping operators vs. Python
-        function calls.
+      - correctly distinguish uses of (, ), [, and ] as grouping operators vs.
+        Python function calls or subscripts.
       - output each contiguous portion of the formula string that belongs to
         the same token type as a token. (e.g. sequential operators like '+-'
         will be output as a single operator token).
@@ -54,7 +86,7 @@ def tokenize(
         A generator over the tokens found in the formula string.
 
     """
-    quote_context: list[str] = []
+    quote_context: list[QuoteContext] = []
     take = 0
 
     token = Token(source=formula)
@@ -64,66 +96,83 @@ def tokenize(
             token.update(char, i)
             take -= 1
             continue
-        if quote_context and char == "\\":
-            token.update(char, i)
-            take = 1
-            continue
-        if quote_context and quote_context[-1] in "}`%" and char == quote_context[-1]:
-            quote_context.pop(-1)
-            if token:
-                if quote_context:
-                    token.update(char, i)
+        if quote_context:
+            quote_closer = quote_context[-1].closer
+            quote_end_char = quote_closer[0]
+            in_python_nesting = (
+                token.kind is Token.Kind.PYTHON
+                and quote_closer in QUOTE_PYTHON_NESTING_ENDS
+            )
+            if not in_python_nesting and char == "\\":
+                token.update(char, i)
+                take = 1
+            elif char == quote_end_char and (
+                len(quote_closer) == 1
+                or formula[i : i + len(quote_closer)] == quote_closer
+            ):
+                quote_context.pop()
+                if len(quote_closer) > 1:
+                    take = len(quote_closer) - 1
+                if quote_end_char in QUOTE_STRIPPED_CLOSERS:
+                    # Delimiters of `{...}`, `...` and %...% are not part of
+                    # the token text (unless nested inside another context).
+                    if quote_context:
+                        if token:
+                            token.update(char, i)
+                    else:
+                        if token:
+                            yield token
+                        token = Token(source=formula)
                 else:
-                    yield token
-                    token = Token(source=formula)
-            continue
-        if quote_context and char == quote_context[-1]:
-            token.update(char, i)
-            quote_context.pop(-1)
-            # if (
-            #     token
-            #     and not quote_context
-            #     and token.kind is Token.Kind.PYTHON
-            #     and char in ("]", ")")
-            # ):
-            #     yield token
-            #     token = Token(source=formula)
-            continue
-        if quote_context and quote_context[-1] in ('"', "'", "`", ")", "]", "}", "%"):
-            if char in "`([" and quote_context[-1] in "})]":
-                quote_context.append(char.replace("(", ")").replace("[", "]"))
-            token.update(char, i)
+                    token.update(char, i)
+            else:
+                if in_python_nesting:
+                    if char in QUOTE_PYTHON_NESTED:
+                        if char in QUOTE_STRING and formula[i : i + 3] == char * 3:
+                            delim = char * 3
+                            quote_context.append(QuoteContext(delim, delim, i))
+                            take = 2
+                        else:
+                            quote_context.append(
+                                QuoteContext(char, QUOTE_CLOSERS[char], i)
+                            )
+                    elif char in QUOTE_PYTHON_NESTING_ENDS:
+                        raise exc_for_token(
+                            Token(source=formula).update(char, i),
+                            f"Unexpected closing delimiter {char!r}; expected {quote_closer!r}.",
+                        )
+                token.update(char, i)
             continue
 
-        if char == "%":
+        if char == QUOTE_OPERATOR:
             if token:
                 yield token
             token = Token(source=formula, kind="operator", source_start=i)
-            quote_context.append("%")
+            quote_context.append(QuoteContext(char, QUOTE_CLOSERS[char], i))
             continue
-        if char == "{":
+        if char == QUOTE_PYTHON_CODE:
             if token:
                 yield token
             token = Token(source=formula, kind="python", source_start=i)
-            quote_context.append("}")
+            quote_context.append(QuoteContext(char, QUOTE_CLOSERS[char], i))
             continue
-        if char == "`":
+        if char == QUOTE_NAME:
             if token:
                 yield token
             token = Token(source=formula, kind="name", source_start=i)
-            quote_context.append("`")
+            quote_context.append(QuoteContext(char, QUOTE_CLOSERS[char], i))
             continue
-        if char in "([":
+        if char in QUOTE_PYTHON_AUTOUPGRADE:
             if token.kind in (Token.Kind.NAME, Token.Kind.PYTHON):
                 token.update(char, i, kind=Token.Kind.PYTHON)
-                quote_context.append(")" if char == "(" else "]")
+                quote_context.append(QuoteContext(char, QUOTE_CLOSERS[char], i))
             else:
                 if token:
                     yield token
                     token = Token(source=formula)
                 yield Token(source=formula).update(char, i, kind="context")
             continue
-        if char in ")]":
+        if char in QUOTE_CONTEXT_CLOSERS:
             if token:
                 yield token
                 token = Token(source=formula)
@@ -136,13 +185,18 @@ def tokenize(
                 token = Token(source=formula)
             continue
 
-        if char in ('"', "'"):
+        if char in QUOTE_STRING:
             if token and token.kind is Token.Kind.OPERATOR:
                 yield token
                 token = Token(source=formula)
             if not token:
                 token.update(char, i, kind="value")
-                quote_context.append(char)
+                if formula[i : i + 3] == char * 3:  # Handle Python triple quotes
+                    delim = char * 3
+                    quote_context.append(QuoteContext(delim, delim, i))
+                    take = 2
+                else:
+                    quote_context.append(QuoteContext(char, QUOTE_CLOSERS[char], i))
             else:
                 raise exc_for_token(
                     Token(source=formula, source_start=i, source_end=i),
@@ -163,6 +217,18 @@ def tokenize(
                     Token(source=formula, source_start=i, source_end=i),
                     f"Unexpected token kind {token.kind} for character '{char}'.",
                 )
+            if (
+                char in "eE"
+                and token.kind is Token.Kind.VALUE
+                and token.source_start is not None
+                and (number := NUMERIC_LITERAL.match(formula, token.source_start))
+                and number.start("exponent") == i
+            ):
+                end = number.end()
+                if end == len(formula) or not word_chars.match(formula[end]):
+                    token.update(char, i)
+                    take = end - i - 1
+                    continue
             if numeric_chars.match(char) and token.kind in (None, Token.Kind.VALUE):
                 kind = "value"
             else:
@@ -174,9 +240,15 @@ def tokenize(
             token = Token(source=formula)
         token.update(char, i, kind="operator")
     if quote_context:
+        unclosed = quote_context[-1]
         raise exc_for_token(
-            token,
-            message=f"Formula ended before quote context was closed. Expected: {quote_context[-1]}",
+            Token(
+                unclosed.char,
+                source=formula,
+                source_start=unclosed.opener_index,
+                source_end=unclosed.opener_index + len(unclosed.char) - 1,
+            ),
+            message=f"Formula ended before quote context was closed. Expected: {unclosed.closer}",
         )
     if token:
         yield token

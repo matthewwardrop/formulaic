@@ -19,7 +19,7 @@ from formulaic.utils.layered_mapping import LayeredMapping
 from formulaic.utils.structured import Structured
 
 from .algos.sanitize_tokens import sanitize_tokens
-from .algos.tokenize import tokenize
+from .algos.tokenize import NUMERIC_LITERAL, tokenize
 from .types import (
     ASTNode,
     Factor,
@@ -241,7 +241,7 @@ class DefaultFormulaParser(FormulaParser):
                                 "Numeric literals other than `1` can only be used "
                                 "to scale other terms. (tip: Use `:` rather than "
                                 "`*` when scaling terms)"
-                                if factor.expr.replace(".", "", 1).isnumeric()
+                                if NUMERIC_LITERAL.fullmatch(factor.expr)
                                 else "String literals are not valid in formulae."
                             ),
                         )
@@ -249,7 +249,7 @@ class DefaultFormulaParser(FormulaParser):
                     for factor in term.factors:
                         if (
                             factor.eval_method is Factor.EvalMethod.LITERAL
-                            and not factor.expr.replace(".", "", 1).isnumeric()
+                            and not NUMERIC_LITERAL.fullmatch(factor.expr)
                         ):
                             raise exc_for_token(
                                 factor.token or Token(),
