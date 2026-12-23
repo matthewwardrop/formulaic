@@ -128,7 +128,7 @@ class Structured(Generic[_ItemType]):
         Whether this instance of `Structured` has any non-root named
         substructures.
         """
-        return set(self._structure) != {"root"}
+        return bool(set(self._structure) - {"root"})
 
     @property
     def _has_structure(self) -> bool:
@@ -493,7 +493,7 @@ class Structured(Generic[_ItemType]):
         if key.startswith("_"):
             raise KeyError(
                 "Substructure keys cannot start with an underscore. "
-                f"The invalid keys are: {set(key for key in self._structure if key.startswith('_'))}."
+                f"The invalid keys are: { {key} }."
             )
         self._structure[key] = self.__prepare_item(key, value)
 

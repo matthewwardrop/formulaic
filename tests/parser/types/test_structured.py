@@ -35,6 +35,14 @@ class TestStructured:
         assert Structured(("1", "2"))[0] == "1"
 
         assert Structured()._has_root is False
+        assert Structured()._has_keys is False
+        assert Structured()._has_structure is False
+        assert Structured("Hello")._has_keys is False
+        assert Structured("Hello")._has_structure is False
+        assert Structured(("1", "2"))._has_keys is False
+        assert Structured(("1", "2"))._has_structure is True
+        assert s._has_keys is True
+        assert s._has_structure is True
         with pytest.raises(AttributeError, match="root"):
             Structured().root
         with pytest.raises(KeyError, match="root"):
@@ -196,8 +204,13 @@ class TestStructured:
         with pytest.raises(AttributeError):
             s._key = 10
 
-        with pytest.raises(KeyError):
-            s["_key"] = 10
+        with pytest.raises(
+            KeyError,
+            match=re.escape(
+                "Substructure keys cannot start with an underscore. The invalid keys are: {'_bad'}."
+            ),
+        ):
+            s["_bad"] = 1
 
         with pytest.raises(KeyError):
             s["0invalid"] = 10
