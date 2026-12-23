@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import ast
 import functools
 import itertools
 import re
@@ -334,20 +333,28 @@ class DefaultOperatorResolver(OperatorResolver):
             )
 
         def power(arg: OrderedSet[Term], power: OrderedSet[Term]) -> OrderedSet[Term]:
-            power_term = next(iter(power))
             if (
-                not len(power_term.factors) == 1
-                or not power_term.factors[0].token
-                or power_term.factors[0].token.kind is not Token.Kind.VALUE
-                or not isinstance(ast.literal_eval(power_term.factors[0].expr), int)
+                len(power) == 1
+                and len(factors := next(iter(power)).factors) == 1
+                and (token := factors[0].token)
+                and token.kind is Token.Kind.VALUE
+                and re.fullmatch(r"[1-9][0-9]*", factors[0].expr)
             ):
-                raise exc_for_token(
-                    power_term.factors[0].token or Token(),
-                    "The right-hand argument of `**` must be a positive integer.",
+                return OrderedSet(
+                    functools.reduce(lambda x, y: x * y, term)
+                    for term in itertools.product(*[arg] * int(factors[0].expr))
                 )
-            return OrderedSet(
-                functools.reduce(lambda x, y: x * y, term)
-                for term in itertools.product(*[arg] * int(power_term.factors[0].expr))
+            raise exc_for_token(
+                next(
+                    (
+                        factor.token
+                        for term in power
+                        for factor in term.factors
+                        if factor.token
+                    ),
+                    Token(),
+                ),
+                "The right-hand argument of `**` must be a positive integer.",
             )
 
         def multistage_formula(

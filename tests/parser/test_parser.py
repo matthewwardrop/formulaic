@@ -115,6 +115,8 @@ FORMULA_TO_TERMS = {
     "(c+d):(a+b)": ["1", "c:a", "c:b", "d:a", "d:b"],
     "(a+b)**2": ["1", "a", "a:b", "b"],
     "(a+b)^2": ["1", "a", "a:b", "b"],
+    "(a + x) ** 2": ["1", "a", "a:x", "x"],
+    "(a + x) ^ 2": ["1", "a", "a:x", "x"],
     "(a+b)**3": ["1", "a", "a:b", "b"],
     "50:a": ["1", "50:a"],
     # Nested products
@@ -234,18 +236,35 @@ class TestFormulaParser:
         with pytest.raises(FormulaParsingError):
             PARSER.get_terms("(a | b)")
 
-    def test_invalid_power(self):
+    @pytest.mark.parametrize(
+        "formula",
+        [
+            "a**b",
+            "a**(b+c)",
+            "(a + x) ** (-1)",
+            "(a + x) ** -1",
+            "(a + x) ** (2 + y)",
+            "(a + x) ** 0",
+            "(a + x) ** (0)",
+            "(a + x) ** 00",
+            "(a + x) ** 02",
+            "(a + x) ** 1.5",
+            "(a + x) ** 1e2",
+            "(a + x) ** '2'",
+            "(a + x) ** True",
+            "(a + x) ** False",
+            "(a + x) ** (b:c)",
+            "(a + x) ^ (-1)",
+            "(a + x) ^ 0",
+            "(a + x) ^ (2 + y)",
+        ],
+    )
+    def test_invalid_power(self, formula):
         with pytest.raises(
             FormulaSyntaxError,
             match=r"The right-hand argument of `\*\*` must be a positive integer.",
         ):
-            assert PARSER.get_terms("a**b")
-
-        with pytest.raises(
-            FormulaSyntaxError,
-            match=r"The right-hand argument of `\*\*` must be a positive integer.",
-        ):
-            assert PARSER.get_terms("a**(b+c)")
+            PARSER.get_terms(formula)
 
     def test_empty_formula(self):
         assert PARSER_NO_INTERCEPT.get_terms("") == Structured([])
