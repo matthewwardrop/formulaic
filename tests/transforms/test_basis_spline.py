@@ -547,3 +547,11 @@ class TestBasisSpline:
                 extrapolation=extrapolation,
                 _state=state,
             )
+
+    @pytest.mark.parametrize("df", [0, -1])
+    @pytest.mark.parametrize("degree", [0, 3])
+    def test_basis_spline_non_positive_df(self, data, df, degree):
+        # `df=0` used to be silently ignored (falsy), returning the default
+        # basis instead of the requested zero-column basis or an error.
+        with pytest.raises(ValueError, match="Invalid value for `df`"):
+            basis_spline(data, df=df, degree=degree)
