@@ -540,6 +540,50 @@ class TestPandasMaterializer:
         assert not list(mm.index)
         assert drop_rows == {0, 1, 2}
 
+    @pytest.mark.parametrize(
+        "index,expected_index",
+        [
+            ([0, 0, 1], [0, 1]),
+            (["a", "a", "b"], ["a", "b"]),
+        ],
+    )
+    @pytest.mark.parametrize("formula", ["a + A", "a + C(A)"])
+    def test_duplicate_index_drop_rows(self, index, expected_index, formula):
+        data_null = pandas.DataFrame(
+            {"a": [None, 2.0, 3.0], "A": ["x", "y", "z"]}, index=index
+        )
+        mm = PandasMaterializer(data_null).get_model_matrix(formula, na_action="drop")
+        assert mm.shape[0] == 2
+        assert list(mm.index) == expected_index
+        assert list(mm["a"]) == [2.0, 3.0]
+
+        data_null_second = pandas.DataFrame(
+            {"a": [1.0, None, 3.0], "A": ["x", "y", "z"]}, index=index
+        )
+        mm_second = PandasMaterializer(data_null_second).get_model_matrix(
+            formula, na_action="drop"
+        )
+        assert mm_second.shape[0] == 2
+        assert list(mm_second.index) == expected_index
+        assert list(mm_second["a"]) == [1.0, 3.0]
+
+        data_clean = pandas.DataFrame(
+            {"a": [1.0, 2.0, 3.0], "A": ["x", "y", "z"]}, index=index
+        )
+        mm_explicit = PandasMaterializer(data_clean).get_model_matrix(
+            formula, drop_rows={0}
+        )
+        assert mm_explicit.shape[0] == 2
+        assert list(mm_explicit.index) == expected_index
+        assert list(mm_explicit["a"]) == [2.0, 3.0]
+
+        mm_explicit_second = PandasMaterializer(data_clean).get_model_matrix(
+            formula, drop_rows={1}
+        )
+        assert mm_explicit_second.shape[0] == 2
+        assert list(mm_explicit_second.index) == expected_index
+        assert list(mm_explicit_second["a"]) == [1.0, 3.0]
+
     def test_pandas_alternative_dummy_dtypes(self):
         data = pandas.DataFrame(
             {
