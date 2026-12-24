@@ -158,7 +158,7 @@ class FactorValues(Generic[T], wrapt.ObjectProxy):
     def __deepcopy__(self, memo: Any = None) -> FactorValues[T]:
         return type(self)(
             copy.deepcopy(self.__wrapped__, memo),
-            metadata=copy.deepcopy(self._self_metadata),
+            metadata=copy.deepcopy(self._self_metadata, memo),
         )
 
     # Handle pickling behaviour

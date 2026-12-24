@@ -61,7 +61,7 @@ class ModelMatrix(Generic[MatrixType], wrapt.ObjectProxy):
     def __deepcopy__(self, memo: Any = None) -> ModelMatrix[MatrixType]:
         return type(self)(
             copy.deepcopy(self.__wrapped__, memo),
-            spec=copy.deepcopy(self._self_model_spec),
+            spec=copy.deepcopy(self._self_model_spec, memo),
         )
 
     # Handle pickling behaviour
