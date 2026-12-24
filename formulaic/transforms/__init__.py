@@ -17,6 +17,7 @@ __all__ = [
     "cubic_spline",
     "cyclic_cubic_spline",
     "natural_cubic_spline",
+    "hashed",
     "identity",
     "C",
     "encode_contrasts",
