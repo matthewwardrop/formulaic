@@ -126,6 +126,13 @@ class TestLinearConstraints:
         )
         assert LinearConstraints.from_spec(constraints) is constraints
 
+    def test_from_spec_empty_dict(self):
+        constraints = LinearConstraints.from_spec({}, variable_names=["a", "b", "c"])
+        assert constraints.constraint_matrix.shape == (0, 3)
+        assert constraints.constraint_values.shape == (0,)
+        assert constraints.n_constraints == 0
+        assert constraints.variable_names == ["a", "b", "c"]
+
     def test_invalid(self):
         with pytest.raises(
             ValueError, match=re.escape("`constraint_matrix` must be a 2D array.")

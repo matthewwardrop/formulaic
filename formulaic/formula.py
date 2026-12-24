@@ -761,7 +761,7 @@ class StructuredFormula(Structured[SimpleFormula], Formula):
         self,
         *wrt: str,
         use_sympy: bool = False,
-    ) -> SimpleFormula:
+    ) -> StructuredFormula:
         """
         Take the gradient of this formula with respect to the variables in
         `wrt`.
@@ -776,7 +776,7 @@ class StructuredFormula(Structured[SimpleFormula], Formula):
             use_sympy: Whether to use sympy to perform symbolic differentiation.
         """
         return cast(
-            SimpleFormula,
+            StructuredFormula,
             self._map(lambda formula: formula.differentiate(*wrt, use_sympy=use_sympy)),
         )
 

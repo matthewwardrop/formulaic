@@ -83,20 +83,28 @@ def _(values: pandas.Series) -> set[int]:
 
 @find_nulls.register
 def _(values: numpy.ndarray) -> set[int]:
+    if len(values.shape) > 2:
+        raise ValueError(
+            "Cannot check for null indices for arrays of more than 2 dimensions."
+        )
+
+    isnan: Any
+    if values.dtype.kind in ("f", "c"):
+        isnan = numpy.isnan(values)
+    elif values.dtype.kind in ("m", "M", "O"):
+        isnan = pandas.isna(values)
+    else:
+        return set()
+
     if len(values.shape) == 0:
-        if numpy.isnan(values):
+        if isnan:
             raise ValueError("Constant value is null, invalidating all rows.")
         return set()
 
     if len(values.shape) == 1:
-        return set(numpy.flatnonzero(numpy.isnan(values)))
+        return set(numpy.flatnonzero(isnan))
 
-    if len(values.shape) == 2:
-        return set(numpy.flatnonzero(numpy.any(numpy.isnan(values), axis=1)))
-
-    raise ValueError(
-        "Cannot check for null indices for arrays of more than 2 dimensions."
-    )
+    return set(numpy.flatnonzero(numpy.any(isnan, axis=1)))
 
 
 @find_nulls.register
@@ -122,7 +130,8 @@ def drop_rows(values: Any, indices: Sequence[int]) -> Any:
 
 @drop_rows.register
 def _(values: list, indices: Sequence[int]) -> list:
-    return [value for i, value in enumerate(values) if i not in indices]
+    indices_set = set(indices)
+    return [value for i, value in enumerate(values) if i not in indices_set]
 
 
 @drop_rows.register
@@ -137,7 +146,12 @@ def _(values: narwhals.Series, indices: Sequence[int]) -> narwhals.Series:
 
 @drop_rows.register
 def _(values: pandas.Series, indices: Sequence[int]) -> pandas.Series:
-    return values.drop(index=values.index[indices])
+    positions = numpy.asarray(indices, dtype=numpy.intp)
+    if positions.size == 0:
+        return values
+    mask = numpy.ones(len(values), dtype=bool)
+    mask[positions] = False
+    return values.iloc[mask]
 
 
 @drop_rows.register

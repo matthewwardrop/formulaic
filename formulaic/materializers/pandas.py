@@ -11,7 +11,7 @@ import scipy.sparse as spsparse
 from interface_meta import override
 
 from formulaic.utils.cast import as_columns
-from formulaic.utils.null_handling import drop_rows as drop_nulls
+from formulaic.utils.null_handling import drop_rows as drop_rows_impl
 from formulaic.utils.sparse import get_sparse_columns_for_term
 
 from .base import FormulaMaterializer
@@ -75,7 +75,7 @@ class PandasMaterializer(FormulaMaterializer):
         drop_rows: Sequence[int],
     ) -> Any:
         if drop_rows:
-            values = drop_nulls(values, indices=drop_rows)
+            values = drop_rows_impl(values, indices=drop_rows)
         if spec.output == "sparse":
             return spsparse.csc_matrix(
                 numpy.array(values).reshape((values.shape[0], 1))
@@ -98,7 +98,7 @@ class PandasMaterializer(FormulaMaterializer):
         from formulaic.transforms import encode_contrasts
 
         if drop_rows:
-            values = drop_nulls(values, indices=drop_rows)
+            values = drop_rows_impl(values, indices=drop_rows)
         return as_columns(
             encode_contrasts(
                 values,
@@ -171,8 +171,8 @@ class PandasMaterializer(FormulaMaterializer):
         if spec.output == "pandas":
             pandas_index = cast(pandas.DataFrame, self.data_context).index
             if drop_rows:
-                pandas_index = pandas_index.drop(
-                    cast(pandas.DataFrame, self.data_context).index[drop_rows]
+                pandas_index = pandas_index.delete(
+                    numpy.asarray(drop_rows, dtype=numpy.intp)
                 )
 
         # Special case no columns to empty csc_matrix, array, or DataFrame

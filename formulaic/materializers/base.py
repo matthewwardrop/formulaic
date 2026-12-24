@@ -147,7 +147,7 @@ class FormulaMaterializer(metaclass=FormulaMaterializerMeta):
         priority.
         """
         input_type = f"{data.__class__.__module__}.{data.__class__.__qualname__}"
-        if input_type in cls.REGISTER_OUTPUTS:
+        if input_type in cls.REGISTER_INPUTS:
             return True
         return False
 
@@ -457,8 +457,7 @@ class FormulaMaterializer(metaclass=FormulaMaterializerMeta):
                             [
                                 evaled_factor.values
                                 for evaled_factor in evaled_factors
-                                if evaled_factor.metadata.kind.value
-                                is Factor.Kind.CONSTANT
+                                if evaled_factor.metadata.kind is Factor.Kind.CONSTANT
                             ],
                             1,
                         ),
@@ -519,7 +518,9 @@ class FormulaMaterializer(metaclass=FormulaMaterializerMeta):
             factors = set(scoped_term.factors)
             combined = False
             for existing_term in terms:
-                # Check whether existing term only differs by one factor
+                # Check whether existing term only differs by one factor and has matching scale
+                if existing_term.scale != scoped_term.scale:
+                    continue
                 cofactors = set(existing_term.factors)
                 factors_diff = factors - cofactors
                 if len(factors) - 1 != len(cofactors) or len(factors_diff) != 1:
@@ -540,7 +541,7 @@ class FormulaMaterializer(metaclass=FormulaMaterializerMeta):
                                     )
                                     for factor in scoped_term.factors
                                 ),
-                                scale=existing_term.scale * scoped_term.scale,
+                                scale=scoped_term.scale,
                             ),
                         )
                     )
@@ -875,7 +876,7 @@ class FormulaMaterializer(metaclass=FormulaMaterializerMeta):
         spec: ModelSpec,
         drop_rows: Sequence[int],
         reduced_rank: bool = False,
-    ) -> None:
+    ) -> Any:
         pass  # pragma: no cover
 
     @abstractmethod

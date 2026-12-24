@@ -103,6 +103,12 @@ class LinearConstraints:
                 ).get_matrix(key)
                 matrices.append(matrix)
                 constants.append(values + numpy.array(constant))
+            if not matrices:
+                return cls(
+                    numpy.empty((0, len(variable_names))),
+                    numpy.array([]),
+                    variable_names=variable_names,
+                )
             return cls(
                 numpy.vstack(matrices),
                 numpy.hstack(constants),
