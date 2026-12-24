@@ -870,7 +870,7 @@ class FormulaMaterializer(metaclass=FormulaMaterializerMeta):
         spec: ModelSpec,
         drop_rows: Sequence[int],
         reduced_rank: bool = False,
-    ) -> None:
+    ) -> Any:
         pass  # pragma: no cover
 
     @abstractmethod
