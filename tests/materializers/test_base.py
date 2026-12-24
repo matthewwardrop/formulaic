@@ -1,5 +1,6 @@
 import re
 
+import numpy
 import pandas
 import pyarrow
 import pytest
@@ -74,6 +75,25 @@ class TestFormulaMaterializer:
         ):
             FormulaMaterializer.for_data(pandas.DataFrame(), output="invalid_output")
 
+    def test_supports_input(self):
+        df = pandas.DataFrame({"a": [1, 2, 3]})
+        recarray = numpy.rec.array([(1,)], dtype=[("a", int)])
+
+        assert PandasMaterializer.SUPPORTS_INPUT(df) is True
+        assert PandasMaterializer.SUPPORTS_INPUT(recarray) is True
+        assert PandasMaterializer.SUPPORTS_INPUT("str") is False
+        assert PandasMaterializer.SUPPORTS_INPUT("pandas") is False
+        assert PandasMaterializer.SUPPORTS_INPUT("numpy") is False
+        assert PandasMaterializer.SUPPORTS_INPUT("sparse") is False
+
+        # Ensure SUPPORTS_INPUT checks REGISTER_INPUTS rather than REGISTER_OUTPUTS
+        class DummyMaterializer(FormulaMaterializer):
+            REGISTER_INPUTS = ("builtins.dict",)
+            REGISTER_OUTPUTS = ("builtins.str",)
+
+        assert DummyMaterializer.SUPPORTS_INPUT({}) is True
+        assert DummyMaterializer.SUPPORTS_INPUT("str") is False
+
     def test_defaults(self):
         assert (
             FormulaMaterializer.for_data(pandas.DataFrame({"a": [1, 2, 3]}))
@@ -124,6 +144,36 @@ class TestFormulaMaterializer:
                 ]
             )
         ) == [ScopedTerm((A, B, C_))]
+
+        # Merging terms with the same scale preserves the scale instead of multiplying it.
+        scaled = list(
+            FormulaMaterializer._simplify_scoped_terms(
+                [
+                    ScopedTerm((), scale=2),
+                    ScopedTerm((A_,), scale=2),
+                    ScopedTerm((B_,), scale=2),
+                    ScopedTerm((A_, B_), scale=2),
+                ]
+            )
+        )
+        assert scaled == [ScopedTerm((A, B), scale=2)]
+        assert scaled[0].scale == 2
+
+        # Terms with incompatible scales are not merged.
+        mismatched = list(
+            FormulaMaterializer._simplify_scoped_terms(
+                [
+                    ScopedTerm((), scale=2),
+                    ScopedTerm((A_,), scale=3),
+                ]
+            )
+        )
+        assert len(mismatched) == 2
+        assert [(t.factors, t.scale) for t in mismatched] == [
+            ((), 2),
+            ((A_,), 3),
+        ]
+        assert mismatched[1].factors[0].reduced is True
 
     def test__flatten_encoded_evaled_factor(self):
         flattened = PandasMaterializer(data=None)._flatten_encoded_evaled_factor(

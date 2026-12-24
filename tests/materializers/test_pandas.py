@@ -540,6 +540,50 @@ class TestPandasMaterializer:
         assert not list(mm.index)
         assert drop_rows == {0, 1, 2}
 
+    @pytest.mark.parametrize(
+        "index,expected_index",
+        [
+            ([0, 0, 1], [0, 1]),
+            (["a", "a", "b"], ["a", "b"]),
+        ],
+    )
+    @pytest.mark.parametrize("formula", ["a + A", "a + C(A)"])
+    def test_duplicate_index_drop_rows(self, index, expected_index, formula):
+        data_null = pandas.DataFrame(
+            {"a": [None, 2.0, 3.0], "A": ["x", "y", "z"]}, index=index
+        )
+        mm = PandasMaterializer(data_null).get_model_matrix(formula, na_action="drop")
+        assert mm.shape[0] == 2
+        assert list(mm.index) == expected_index
+        assert list(mm["a"]) == [2.0, 3.0]
+
+        data_null_second = pandas.DataFrame(
+            {"a": [1.0, None, 3.0], "A": ["x", "y", "z"]}, index=index
+        )
+        mm_second = PandasMaterializer(data_null_second).get_model_matrix(
+            formula, na_action="drop"
+        )
+        assert mm_second.shape[0] == 2
+        assert list(mm_second.index) == expected_index
+        assert list(mm_second["a"]) == [1.0, 3.0]
+
+        data_clean = pandas.DataFrame(
+            {"a": [1.0, 2.0, 3.0], "A": ["x", "y", "z"]}, index=index
+        )
+        mm_explicit = PandasMaterializer(data_clean).get_model_matrix(
+            formula, drop_rows={0}
+        )
+        assert mm_explicit.shape[0] == 2
+        assert list(mm_explicit.index) == expected_index
+        assert list(mm_explicit["a"]) == [2.0, 3.0]
+
+        mm_explicit_second = PandasMaterializer(data_clean).get_model_matrix(
+            formula, drop_rows={1}
+        )
+        assert mm_explicit_second.shape[0] == 2
+        assert list(mm_explicit_second.index) == expected_index
+        assert list(mm_explicit_second["a"]) == [1.0, 3.0]
+
     def test_pandas_alternative_dummy_dtypes(self):
         data = pandas.DataFrame(
             {
@@ -562,3 +606,30 @@ class TestPandasMaterializer:
         assert isinstance(mm, pandas.DataFrame)
         assert list(mm.columns) == ["x[a]", "x[b]", "y[T.d]", "z[T.f]"]
         assert mm.shape == (8, 4)
+
+    @pytest.mark.parametrize("ensure_full_rank", [False, True])
+    def test_constant_scaling(self, materializer, ensure_full_rank):
+        mm_num = materializer.get_model_matrix(
+            "0 + 2:a", ensure_full_rank=ensure_full_rank
+        )
+        assert list(mm_num.columns) == ["a"]
+        assert numpy.allclose(mm_num["a"], [2, 4, 6])
+
+        mm_cat = materializer.get_model_matrix(
+            "0 + 2:A", ensure_full_rank=ensure_full_rank
+        )
+        assert list(mm_cat.columns) == ["A[a]", "A[b]", "A[c]"]
+        assert numpy.allclose(mm_cat.values, numpy.diag([2.0, 2.0, 2.0]))
+
+        mm_cat_inter = materializer.get_model_matrix(
+            "0 + 2:A:B", ensure_full_rank=ensure_full_rank
+        )
+        assert mm_cat_inter.shape == (3, 9)
+        assert numpy.allclose(
+            mm_cat_inter.values.sum(axis=1),
+            [2.0, 2.0, 2.0],
+        )
+        assert numpy.allclose(
+            mm_cat_inter[["A[a]:B[a]", "A[b]:B[b]", "A[c]:B[c]"]].values,
+            numpy.diag([2.0, 2.0, 2.0]),
+        )

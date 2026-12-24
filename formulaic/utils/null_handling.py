@@ -137,7 +137,12 @@ def _(values: narwhals.Series, indices: Sequence[int]) -> narwhals.Series:
 
 @drop_rows.register
 def _(values: pandas.Series, indices: Sequence[int]) -> pandas.Series:
-    return values.drop(index=values.index[indices])
+    positions = numpy.asarray(indices, dtype=numpy.intp)
+    if positions.size == 0:
+        return values
+    mask = numpy.ones(len(values), dtype=bool)
+    mask[positions] = False
+    return values.iloc[mask]
 
 
 @drop_rows.register

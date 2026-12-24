@@ -74,3 +74,24 @@ def test_drop_rows():
         ),
     ):
         drop_rows((1, 2, 3), ())
+
+
+@pytest.mark.parametrize(
+    "index,drop_idx,expected_values,expected_index",
+    [
+        ([0, 0, 1], [0], [2, 3], [0, 1]),
+        ([0, 0, 1], [1], [1, 3], [0, 1]),
+        ([0, 0, 1], [], [1, 2, 3], [0, 0, 1]),
+        (["a", "a", "b"], [0], [2, 3], ["a", "b"]),
+        (["a", "a", "b"], [1], [1, 3], ["a", "b"]),
+        (["a", "a", "b"], (), [1, 2, 3], ["a", "a", "b"]),
+    ],
+)
+def test_drop_rows_duplicate_pandas_index(
+    index, drop_idx, expected_values, expected_index
+):
+    series = pandas.Series([1, 2, 3], index=index)
+    result = drop_rows(series, drop_idx)
+    pandas.testing.assert_series_equal(
+        result, pandas.Series(expected_values, index=expected_index)
+    )

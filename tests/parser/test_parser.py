@@ -142,6 +142,22 @@ FORMULA_TO_TERMS = {
         "lhs": ["a"],
         "rhs": ["1", "b", "c"],
     },
+    # Operator collapsing
+    "a | --b ~ c": {"lhs": (["a"], ["b"]), "rhs": ["1", "c"]},
+    "a | ---b ~ c": {"lhs": (["a"], []), "rhs": ["1", "c"]},
+    "a | ++b ~ c": {"lhs": (["a"], ["b"]), "rhs": ["1", "c"]},
+    "a | +-b ~ c": {"lhs": (["a"], []), "rhs": ["1", "c"]},
+    "a ~ --b": {"lhs": ["a"], "rhs": ["1", "b"]},
+    "a ~ ---b": {"lhs": ["a"], "rhs": ["1"]},
+    "a + --b": ["1", "a", "b"],
+    "a - --b": ["1", "a"],
+}
+
+FORMULA_TO_TERMS_NO_INTERCEPT = {
+    "a ~ --b": {"lhs": ["a"], "rhs": ["b"]},
+    "a ~ ---b": {"lhs": ["a"], "rhs": []},
+    "a ~ ++b": {"lhs": ["a"], "rhs": ["b"]},
+    "a ~ +-b": {"lhs": ["a"], "rhs": []},
 }
 
 PARSER = DefaultFormulaParser(feature_flags={"all"})
@@ -159,6 +175,19 @@ class TestFormulaParser:
     @pytest.mark.parametrize("formula,terms", FORMULA_TO_TERMS.items())
     def test_to_terms(self, formula, terms):
         generated_terms: Structured[list[Term]] = PARSER.get_terms(
+            formula, context=PARSER_CONTEXT
+        )
+        if generated_terms._has_keys:
+            comp = generated_terms._map(list)._to_dict()
+        elif generated_terms._has_root and isinstance(generated_terms.root, tuple):
+            comp = tuple([str(term) for term in group] for group in generated_terms)
+        else:
+            comp = [str(term) for term in generated_terms]
+        assert comp == terms
+
+    @pytest.mark.parametrize("formula,terms", FORMULA_TO_TERMS_NO_INTERCEPT.items())
+    def test_to_terms_no_intercept(self, formula, terms):
+        generated_terms: Structured[list[Term]] = PARSER_NO_INTERCEPT.get_terms(
             formula, context=PARSER_CONTEXT
         )
         if generated_terms._has_keys:
@@ -330,6 +359,27 @@ class TestDefaultOperatorResolver:
         assert resolved[1][1][0].arity == 2
         assert resolved[1][1][1].symbol == "-"
         assert resolved[1][1][1].arity == 1
+
+    @pytest.mark.parametrize(
+        "token,expected_symbols",
+        [
+            ("*--", ["*", "+"]),
+            ("*---", ["*", "-"]),
+            (":--", [":", "+"]),
+            (":---", [":", "-"]),
+            ("~--", ["~", "+"]),
+            ("~---", ["~", "-"]),
+            ("+-~", ["-", "~"]),
+            ("++~", ["+", "~"]),
+            ("+++-+~", ["-", "~"]),
+            ("++*---~++", ["+", "*", "-", "~", "+"]),
+        ],
+    )
+    def test_collapsing_operators(
+        self, resolver, token, expected_symbols
+    ):
+        resolved = list(resolver.resolve(Token(token)))
+        assert [ops[0].symbol for _, ops in resolved] == expected_symbols
 
     def test_pickleable(self, resolver):
         o = BytesIO()

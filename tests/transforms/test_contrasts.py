@@ -1021,3 +1021,40 @@ class TestCustomContrastsValidation:
         # range` when the resulting 0/1-dimensional array was indexed.
         with pytest.raises(ValueError, match="Custom contrasts must be"):
             contr.custom(contrasts)
+
+
+@pytest.mark.parametrize(
+    "index,expected_index",
+    [
+        ([0, 0, 1], [0, 1]),
+        (["a", "a", "b"], ["a", "b"]),
+    ],
+)
+def test_C_duplicate_index_drop_rows(index, expected_index):
+    data_null = pandas.DataFrame(
+        {"a": [None, 2.0, 3.0], "A": ["x", "y", "z"]}, index=index
+    )
+    mm = model_matrix("a + C(A)", data_null, na_action="drop", ensure_full_rank=False)
+    assert mm.shape == (2, 4)
+    assert list(mm.index) == expected_index
+    assert list(mm.columns) == ["Intercept", "a", "C(A)[y]", "C(A)[z]"]
+    assert list(mm["a"]) == [2.0, 3.0]
+
+    data_clean = pandas.DataFrame(
+        {"a": [1.0, 2.0, 3.0], "A": ["x", "y", "z"]}, index=index
+    )
+    mm_drop = model_matrix(
+        "a + C(A)", data_clean, drop_rows={0}, ensure_full_rank=False
+    )
+    assert mm_drop.shape == (2, 4)
+    assert list(mm_drop.index) == expected_index
+    assert list(mm_drop.columns) == ["Intercept", "a", "C(A)[y]", "C(A)[z]"]
+    assert list(mm_drop["a"]) == [2.0, 3.0]
+
+    mm_drop_second = model_matrix(
+        "a + C(A)", data_clean, drop_rows={1}, ensure_full_rank=False
+    )
+    assert mm_drop_second.shape == (2, 4)
+    assert list(mm_drop_second.index) == expected_index
+    assert list(mm_drop_second.columns) == ["Intercept", "a", "C(A)[x]", "C(A)[z]"]
+    assert list(mm_drop_second["a"]) == [1.0, 3.0]
