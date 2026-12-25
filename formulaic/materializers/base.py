@@ -4,6 +4,7 @@ import ast
 import functools
 import inspect
 import itertools
+import numbers
 import operator
 from abc import abstractmethod
 from collections import defaultdict, namedtuple
@@ -760,7 +761,7 @@ class FormulaMaterializer(metaclass=FormulaMaterializerMeta):
                             reduced_rank=reduced_rank,
                         )
                     elif factor.metadata.kind is Factor.Kind.NUMERICAL:
-                        encoded = map_dict(self._encode_numerical)(
+                        encoded = map_dict(self._encode_numerical_or_scalar)(
                             factor_values,
                             factor.metadata,
                             encoder_state,
@@ -849,6 +850,26 @@ class FormulaMaterializer(metaclass=FormulaMaterializerMeta):
                 flattened[subname] = value
 
         return flattened
+
+    def _encode_numerical_or_scalar(
+        self,
+        values: Any,
+        metadata: Any,
+        encoder_state: dict[str, Any],
+        spec: ModelSpec,
+        drop_rows: Sequence[int],
+    ) -> Any:
+        # Numerical factors can evaluate to a scalar rather than a column
+        # (e.g. `I(2)` or `{2}`). Broadcast these to a full column, as is done
+        # for constants, so that every output type gets a column of the same
+        # length as the rest of the model matrix.
+        if isinstance(values, numbers.Number):
+            if isinstance(values, FactorValues):
+                values = values.__wrapped__
+            return self._encode_constant(
+                values, metadata, encoder_state, spec, drop_rows
+            )
+        return self._encode_numerical(values, metadata, encoder_state, spec, drop_rows)
 
     @abstractmethod
     def _encode_constant(
