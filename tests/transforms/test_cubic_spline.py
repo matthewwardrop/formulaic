@@ -361,3 +361,16 @@ def test_alternative_extrapolation():
     )
     for i in res:
         numpy.testing.assert_allclose(res2[i], re_res[i])
+
+
+@pytest.mark.parametrize("transform", ["cr", "cs", "cc"])
+def test_centering_constraint_ignores_missing_values(transform):
+    x = numpy.linspace(0.0, 1.0, 8)
+    x[3] = numpy.nan
+    formula = f"{transform}(x, df=3, constraints='center') - 1"
+
+    result = model_matrix(formula, pandas.DataFrame({"x": x}))
+    expected = model_matrix(formula, pandas.DataFrame({"x": x}).dropna())
+
+    assert result.shape == expected.shape
+    numpy.testing.assert_allclose(result.to_numpy(), expected.to_numpy())
