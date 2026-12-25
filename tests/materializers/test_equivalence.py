@@ -64,6 +64,25 @@ TEST_CASES = {
             "I(a)": [1, 2],
         }
     ),
+    "a + I(2)": pandas.DataFrame(
+        {
+            "Intercept": [1, 1],
+            "a": [1, 2],
+            "I(2)": [2, 2],
+        }
+    ),
+    "b + {2}": pandas.DataFrame(
+        {
+            "Intercept": [1, 1, 1],
+            "b": [1, 2, 3],
+            "2": [2, 2, 2],
+        }
+    ),
+    "0 + I(2)": pandas.DataFrame(
+        {
+            "I(2)": [2, 2, 2],
+        }
+    ),
     "a + lag(a)": pandas.DataFrame(
         {
             "Intercept": [1],
