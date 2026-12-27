@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ast
+import copy
 import functools
 import inspect
 import itertools
@@ -168,6 +169,7 @@ class FormulaMaterializer(metaclass=FormulaMaterializerMeta):
 
         self.factor_cache: dict[str, EvaluatedFactor] = {}
         self.encoded_cache: dict[Union[str, tuple[str, bool]], Any] = {}
+        self.encoder_state_cache: dict[str, tuple[Factor.Kind, dict[str, Any]]] = {}
 
     def _init(self) -> None:
         pass  # pragma: no cover
@@ -685,6 +687,12 @@ class FormulaMaterializer(metaclass=FormulaMaterializerMeta):
         reduced_rank: bool = False,
     ) -> dict[str, Any]:
         if not factor.metadata.encoded:
+            if (
+                factor.expr not in spec.encoder_state
+                and factor.expr in self.encoder_state_cache
+            ):
+                kind, state = self.encoder_state_cache[factor.expr]
+                spec.encoder_state[factor.expr] = (kind, copy.deepcopy(state))
             if factor.expr in self.encoded_cache:
                 encoded = self.encoded_cache[factor.expr]
             elif (factor.expr, reduced_rank) in self.encoded_cache:
@@ -780,6 +788,10 @@ class FormulaMaterializer(metaclass=FormulaMaterializerMeta):
                             factor
                         )  # pragma: no cover; it is not currently possible to reach this sentinel
                 spec.encoder_state[factor.expr] = (factor.metadata.kind, encoder_state)
+                self.encoder_state_cache[factor.expr] = (
+                    factor.metadata.kind,
+                    copy.deepcopy(encoder_state),
+                )
 
                 # Only encode once for encodings where we can just drop a field
                 # later on below.
