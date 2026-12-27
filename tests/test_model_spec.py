@@ -416,3 +416,16 @@ class TestModelSpec:
         assert list(matrices3.lhs.index) == [1]
         assert list(matrices3.rhs.index) == [1]
         assert drop_rows_override == {0, 2, 3}
+
+
+def test_structured_parts_keep_encoder_state():
+    train = pandas.DataFrame({"zone": ["A", "B", "C"], "units": [1, 2, 3]})
+    batch = pandas.DataFrame({"zone": ["A", "C"], "units": [4, 5]})
+    parts = model_matrix("zone | zone + units", train)
+
+    expected = [[1, 0, 0, 4], [1, 0, 1, 5]]
+    assert "zone" in parts[1].model_spec.encoder_state
+    numpy.testing.assert_array_equal(model_matrix(parts[1], batch).to_numpy(), expected)
+    numpy.testing.assert_array_equal(
+        model_matrix(parts, batch)[1].to_numpy(), expected
+    )
