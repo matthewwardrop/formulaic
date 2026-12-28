@@ -80,10 +80,10 @@ dependencies = [
 tests = 'pytest --cov-report=term-missing --cov-config=pyproject.toml --cov=formulaic --cov-report=xml -vv {args:tests}'
 
 [[tool.hatch.envs.test.matrix]]
-python = ["39", "310", "311", "312", "313"]
+python = ["310", "311", "312", "313", "314", "315"]
 
 [[tool.hatch.envs.test_min.matrix]]
-python = ["39"]
+python = ["310"]
 
 [tool.hatch.envs.test_min]
 dependencies = [
