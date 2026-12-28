@@ -26,6 +26,7 @@ class PandasMaterializer(FormulaMaterializer):
         "pandas.DataFrame",
         "dict",
         "numpy.rec.recarray",
+        "numpy.recarray",
     )
     REGISTER_OUTPUTS: Sequence[str] = ("pandas", "numpy", "sparse")
 

@@ -30,6 +30,7 @@ class TestFormulaMaterializer:
             "narwhals.DataFrame",
             "narwhals.stable.v1.DataFrame",
             "numpy.rec.recarray",
+            "numpy.recarray",
             "pandas.DataFrame",
             "pandas.core.frame.DataFrame",
         ]
