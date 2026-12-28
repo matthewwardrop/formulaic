@@ -7,6 +7,13 @@ from ..utils import exc_for_token
 from .operator import Operator
 from .token import Token
 
+FIXITY_PRIORITY = {
+    Operator.Fixity.INFIX: 3,
+    Operator.Fixity.POSTFIX: 2,
+    Operator.Fixity.PREFIX: 1,
+    Operator.Fixity.NULLARY: 0,
+}
+
 
 class OperatorResolver(metaclass=abc.ABCMeta):
     """
@@ -42,7 +49,7 @@ class OperatorResolver(metaclass=abc.ABCMeta):
         for symbol in operator_table:
             operator_table[symbol] = sorted(
                 operator_table[symbol],
-                key=lambda op: (op.precedence, op.arity),
+                key=lambda op: (FIXITY_PRIORITY[op.fixity], op.precedence, op.arity),
                 reverse=True,
             )
         return operator_table
@@ -56,7 +63,8 @@ class OperatorResolver(metaclass=abc.ABCMeta):
         together). Each item generated must be a tuple for the token associated
         with the operator, and an iterable of `Operator` instances which should
         be considered by the AST generator. These `Operator` instances *MUST* be
-        sorted in descending order of precendence and arity.
+        sorted first by fixity (`infix`, `postfix`, `prefix`, `nullary`), and
+        then in descending order of precedence and arity.
 
         Args:
             token: The operator `Token` instance for which `Operator`(s) should
