@@ -1,16 +1,13 @@
 from __future__ import annotations
 
 import copy
-from collections.abc import Hashable
+from collections.abc import Callable, Hashable
 from dataclasses import dataclass, replace
 from typing import (
     TYPE_CHECKING,
     Any,
-    Callable,
     Generic,
-    Optional,
     TypeVar,
-    Union,
 )
 
 import wrapt
@@ -62,18 +59,18 @@ class FactorValuesMetadata:
     """
 
     kind: Factor.Kind = Factor.Kind.UNKNOWN
-    column_names: Optional[tuple[str]] = None
+    column_names: tuple[str] | None = None
     format: str = "{name}[{field}]"
     encoded: bool = False
-    encoder: Optional[
-        Callable[[Any, bool, list[int], dict[str, Any], ModelSpec], Any]
-    ] = None
+    encoder: Callable[[Any, bool, list[int], dict[str, Any], ModelSpec], Any] | None = (
+        None
+    )
 
     # Rank-Reduction Attributes
     spans_intercept: bool = False
-    drop_field: Optional[str] = None
+    drop_field: str | None = None
     reduced: bool = False
-    format_reduced: Optional[str] = None
+    format_reduced: str | None = None
 
     def get_format(self) -> str:
         return (
@@ -100,21 +97,19 @@ class FactorValues(Generic[T], wrapt.ObjectProxy):
     def __init__(
         self,
         values: Any,
-        metadata: Union[FactorValuesMetadata, MissingType] = MISSING,
+        metadata: FactorValuesMetadata | MissingType = MISSING,
         *,
-        kind: Union[str, Factor.Kind, MissingType] = MISSING,
-        column_names: Union[tuple[Hashable, ...], MissingType] = MISSING,
-        format: Union[str, MissingType] = MISSING,  # pylint: disable=redefined-builtin
-        encoded: Union[bool, MissingType] = MISSING,
-        encoder: Union[
-            None,
-            Callable[[Any, bool, list[int], dict[str, Any], ModelSpec], Any],
-            MissingType,
-        ] = MISSING,
-        spans_intercept: Union[bool, MissingType] = MISSING,
-        drop_field: Union[None, Hashable, MissingType] = MISSING,
-        reduced: Union[bool, MissingType] = MISSING,
-        format_reduced: Union[str, MissingType] = MISSING,
+        kind: str | Factor.Kind | MissingType = MISSING,
+        column_names: tuple[Hashable, ...] | MissingType = MISSING,
+        format: str | MissingType = MISSING,  # pylint: disable=redefined-builtin
+        encoded: bool | MissingType = MISSING,
+        encoder: None
+        | Callable[[Any, bool, list[int], dict[str, Any], ModelSpec], Any]
+        | MissingType = MISSING,
+        spans_intercept: bool | MissingType = MISSING,
+        drop_field: None | Hashable | MissingType = MISSING,
+        reduced: bool | MissingType = MISSING,
+        format_reduced: str | MissingType = MISSING,
     ):
         metadata_constructor: Callable = FactorValuesMetadata
         metadata_kwargs = dict(
@@ -158,7 +153,7 @@ class FactorValues(Generic[T], wrapt.ObjectProxy):
     def __deepcopy__(self, memo: Any = None) -> FactorValues[T]:
         return type(self)(
             copy.deepcopy(self.__wrapped__, memo),
-            metadata=copy.deepcopy(self._self_metadata),
+            metadata=copy.deepcopy(self._self_metadata, memo),
         )
 
     # Handle pickling behaviour
@@ -166,7 +161,7 @@ class FactorValues(Generic[T], wrapt.ObjectProxy):
     def __reduce_ex__(
         self, protocol: SupportsIndex
     ) -> tuple[
-        Callable[[Any, Union[FactorValuesMetadata, MissingType]], FactorValues],
-        tuple[Any, Union[FactorValuesMetadata, MissingType]],
+        Callable[[Any, FactorValuesMetadata | MissingType], FactorValues],
+        tuple[Any, FactorValuesMetadata | MissingType],
     ]:
         return FactorValues, (self.__wrapped__, self._self_metadata)

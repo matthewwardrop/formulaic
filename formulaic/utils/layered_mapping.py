@@ -3,7 +3,7 @@ from __future__ import annotations
 import itertools
 from collections.abc import Iterable, Iterator, Mapping, MutableMapping
 from functools import cached_property
-from typing import Any, Optional
+from typing import Any
 
 
 class LayeredMapping(MutableMapping):
@@ -18,7 +18,7 @@ class LayeredMapping(MutableMapping):
     `.named_layers`.
     """
 
-    def __init__(self, *layers: Optional[Mapping], name: Optional[str] = None):
+    def __init__(self, *layers: Mapping | None, name: str | None = None):
         """
         Crepare a `LayeredMapping` instance, populating it with the nominated
         layers.
@@ -28,7 +28,7 @@ class LayeredMapping(MutableMapping):
         self._layers: list[Mapping] = self.__filter_layers(layers)
 
     @staticmethod
-    def __filter_layers(layers: Iterable[Optional[Mapping]]) -> list[Mapping]:
+    def __filter_layers(layers: Iterable[Mapping | None]) -> list[Mapping]:
         """
         Filter incoming `layers` down to those which are not null.
         """
@@ -62,10 +62,10 @@ class LayeredMapping(MutableMapping):
 
     def with_layers(
         self,
-        *layers: Optional[Mapping],
+        *layers: Mapping | None,
         prepend: bool = True,
         inplace: bool = False,
-        name: Optional[str] = None,
+        name: str | None = None,
     ) -> LayeredMapping:
         """
         Return a copy of this `LayeredMapping` instance with additional layers
@@ -120,7 +120,7 @@ class LayeredMapping(MutableMapping):
 
     def get_with_layer_name(
         self, key: Any, default: Any = None, *, _path: tuple[str, ...] = ()
-    ) -> tuple[Any, Optional[str]]:
+    ) -> tuple[Any, str | None]:
         """
         Return the value for the nominated `key` (or `default` if `key` is not
         in this mapping); and the name of the layer from which the value is
@@ -146,7 +146,7 @@ class LayeredMapping(MutableMapping):
                 return layer[key], name
         return default, None
 
-    def get_layer_name_for_key(self, key: str) -> Optional[str]:
+    def get_layer_name_for_key(self, key: str) -> str | None:
         """
         Return the name of the layer from which `key` would be extracted.
 

@@ -1,6 +1,5 @@
 from collections import namedtuple
 from collections.abc import Iterable
-from typing import Union
 
 from ..types import ASTNode, Operator, OperatorResolver, Token
 from ..utils import exc_for_missing_operator, exc_for_token
@@ -15,7 +14,7 @@ CONTEXT_CLOSERS = {
 
 def tokens_to_ast(
     tokens: Iterable[Token], operator_resolver: OperatorResolver
-) -> Union[None, Token, ASTNode]:
+) -> None | Token | ASTNode:
     """
     Convert a iterable of `Token` instances into an abstract syntax tree.
 
@@ -41,53 +40,132 @@ def tokens_to_ast(
     Returns:
         The generated abstract syntax tree as a nested `ASTNode` instance.
     """
-    output_queue: list[Union[Token, ASTNode]] = []
+    output_queue: list[Token | ASTNode] = []
     operator_stack: list[OrderedOperator] = []
     disabled_operators: set[Token] = set()
 
-    def stack_operator(operator: Union[Token, Operator], token: Token) -> None:
-        operator_stack.append(OrderedOperator(operator, token, len(output_queue)))
+    def operator_span(ordered_operator: OrderedOperator) -> tuple[int, int]:
+        """
+        Compute the slice of `output_queue` that an operator would consume if
+        applied.
+        """
+        operator, _, index = ordered_operator
+        match operator.fixity:
+            case Operator.Fixity.INFIX:
+                return index - 1, index + 1
+            case Operator.Fixity.PREFIX:
+                return index, index + operator.arity
+            case Operator.Fixity.POSTFIX:
+                return index - operator.arity, index
+            case Operator.Fixity.NULLARY:
+                return index, index
+            case _:  # pragma: no cover
+                raise ValueError(f"Unsupported fixity: {operator.fixity!r}")
 
-    def operate(
-        ordered_operator: OrderedOperator, output_queue: list[Union[Token, ASTNode]]
-    ) -> list[Union[Token, ASTNode]]:
-        operator, token, index = ordered_operator
+    def should_pop_operator(top: OrderedOperator, operator: Operator) -> bool:
+        """
+        Return whether the stacked operator `top` should be reduced before
+        applying the incoming `operator` based on precedence and associativity.
 
-        if operator.fixity is Operator.Fixity.INFIX:
-            if operator.arity != 2:
-                raise exc_for_token(  # pragma: no cover
-                    token,
-                    f"Infix operator `{token.token}` must have an arity of 2 (got: {operator.arity}).",
-                )
-            min_index = index - 1
-            max_index = index + 1
-        elif operator.fixity is Operator.Fixity.PREFIX:
-            min_index = index
-            max_index = index + operator.arity
-        else:  # Operator.Fixity.POSTFIX
-            min_index = index - operator.arity
-            max_index = index
+        This implements the precedence and associativity rules of the Shunting
+        Yard algorithm, and ensures that operator evaluation never crosses
+        grouping context boundaries like `()` or `[]`.
+        """
+        return top.token.kind is not Token.Kind.CONTEXT and (
+            top.operator.precedence > operator.precedence
+            or top.operator.precedence == operator.precedence
+            and operator.associativity is Operator.Associativity.LEFT
+        )
+
+    def simulate_reduction(operator: Operator) -> tuple[int, int] | None:
+        """
+        Simulate popping higher/equal precedence operators without mutating
+        `operator_stack` or `output_queue`, returning `(operator_reduction_count,
+        available_left_args)` or `None` if a stacked operator lacks enough
+        arguments to be reduced.
+
+        This simulation is done because overloaded symbols (such as `+` and `-`)
+        are tried across multiple candidates (e.g., infix before prefix).
+        Dry-running reductions prevents an invalid candidate (like infix `-` in
+        `a * -x`, where `*` is still waiting for its right-hand operand) from
+        corrupting parser state before falling through to the next candidate.
+        """
+        operator_reduction_count = 0
+        sim_queue_len = len(output_queue)
+
+        while operator_reduction_count < len(operator_stack):
+            top = operator_stack[-1 - operator_reduction_count]
+            if not should_pop_operator(top, operator):
+                break
+            min_index, max_index = operator_span(top)
+            if min_index < 0 or max_index > sim_queue_len:
+                return None
+            sim_queue_len -= max_index - min_index - 1
+            operator_reduction_count += 1
+
+        remaining_index = (
+            operator_stack[-1 - operator_reduction_count].index
+            if operator_reduction_count < len(operator_stack)
+            else 0
+        )
+        return operator_reduction_count, sim_queue_len - remaining_index
+
+    def reduce_operator(ordered_operator: OrderedOperator) -> None:
+        """
+        Reduce `ordered_operator` in place, replacing its arguments in
+        `output_queue` with a single `ASTNode`.
+
+        Centralizes argument-bounds validation and queue mutation across all
+        reduction points (precedence popping, eager postfix/nullary reduction,
+        closing context markers, and end-of-input stack draining).
+        """
+        operator, token, _ = ordered_operator
+        min_index, max_index = operator_span(ordered_operator)
 
         if min_index < 0 or max_index > len(output_queue):
             raise exc_for_token(
                 token,
-                f"Operator `{token.token}` has insuffient arguments and/or is misplaced.",
+                f"Operator `{token.token}` has insufficient arguments and/or is misplaced.",
             )
 
-        return [
-            *output_queue[:min_index],
-            ASTNode(operator, output_queue[min_index:max_index]),
-            *output_queue[max_index:],
+        output_queue[min_index:max_index] = [
+            ASTNode(operator, output_queue[min_index:max_index])
         ]
+
+    def accept_operator(
+        operator: Operator, token: Token, operator_reduction_count: int
+    ) -> None:
+        """
+        Accept a validated operator candidate by reducing
+        `operator_reduction_count` stacked operators, then either reducing
+        `operator` immediately (for postfix and nullary operators) or pushing
+        it onto `operator_stack`.
+
+        Postfix and nullary operators take no right-hand arguments, so reducing
+        them eagerly keeps `operator_stack` limited to context markers and
+        operators waiting on right-hand arguments, and ensures subsequent
+        higher-precedence operators can immediately consume their result.
+        """
+        for _ in range(operator_reduction_count):
+            reduce_operator(operator_stack.pop())
+
+        ordered = OrderedOperator(operator, token, len(output_queue))
+        if operator.fixity in (Operator.Fixity.POSTFIX, Operator.Fixity.NULLARY):
+            reduce_operator(ordered)
+        else:
+            operator_stack.append(ordered)
 
     for token in tokens:
         if token.kind is token.Kind.CONTEXT:
             if token.token in CONTEXT_OPENERS:
-                stack_operator(token, token)
+                operator_stack.append(OrderedOperator(token, token, len(output_queue)))
             elif token.token in CONTEXT_CLOSERS:
                 starting_token = CONTEXT_CLOSERS[token.token]
-                while operator_stack and operator_stack[-1].token != starting_token:
-                    output_queue = operate(operator_stack.pop(), output_queue)
+                while (
+                    operator_stack
+                    and operator_stack[-1].token.kind is not Token.Kind.CONTEXT
+                ):
+                    reduce_operator(operator_stack.pop())
                 if operator_stack and operator_stack[-1].token == starting_token:
                     operator_stack.pop()
                 else:
@@ -101,6 +179,7 @@ def tokens_to_ast(
                 )
         elif token.kind is token.Kind.OPERATOR:
             for operator_token, operators in operator_resolver.resolve(token):
+                reductions_before_missing_operator: int | None = None
                 for operator in operators:
                     if not operator.accepts_context(
                         [s.operator for s in operator_stack]
@@ -109,42 +188,48 @@ def tokens_to_ast(
                     if operator.disabled:
                         disabled_operators.add(operator_token)
                         continue
-                    # Apply all operators with precedence greater than the current operator
-                    while (
-                        operator_stack
-                        and operator_stack[-1].token.kind is not Token.Kind.CONTEXT
-                        and (
-                            operator_stack[-1].operator.precedence > operator.precedence
-                            or operator_stack[-1].operator.precedence
-                            == operator.precedence
-                            and operator.associativity is Operator.Associativity.LEFT
-                        )
-                    ):
-                        output_queue = operate(operator_stack.pop(), output_queue)
 
-                    # Determine maximum number of postfix arguments
-                    max_postfix_arity = (
-                        len(output_queue) - operator_stack[-1].index
-                        if operator_stack
-                        else len(output_queue)
-                    )
-
-                    # Check if operator is valid in current context
-                    if (
-                        operator.arity == 0
-                        or operator.fixity is Operator.Fixity.PREFIX
-                        or max_postfix_arity == 1
-                        and operator.fixity is Operator.Fixity.INFIX
-                        or max_postfix_arity >= operator.arity
-                        and operator.fixity is Operator.Fixity.POSTFIX
+                    if operator.fixity in (
+                        Operator.Fixity.PREFIX,
+                        Operator.Fixity.NULLARY,
                     ):
-                        stack_operator(operator, token)
-                        break
+                        operator_reduction_count = 0
+                    else:
+                        sim = simulate_reduction(operator)
+                        if sim is None:
+                            continue
+                        operator_reduction_count, available_left_args = sim
+                        if operator.fixity is Operator.Fixity.INFIX:
+                            if available_left_args != 1:
+                                # Remember how many pending operators to reduce
+                                # if no candidate matches and we report the
+                                # adjacent unjoined operands on the left.
+                                if (
+                                    available_left_args > 1
+                                    and reductions_before_missing_operator is None
+                                ):
+                                    reductions_before_missing_operator = (
+                                        operator_reduction_count
+                                    )
+                                continue
+                        elif available_left_args < operator.arity:
+                            continue
+
+                    accept_operator(operator, token, operator_reduction_count)
+                    break
                 else:
                     if operator_token in disabled_operators:
                         raise exc_for_token(
                             token,
                             f"Operator `{operator_token}` is at least partially disabled by parser configuration, and/or is incorrectly used.",
+                        )
+                    if reductions_before_missing_operator is not None:
+                        for _ in range(reductions_before_missing_operator):
+                            reduce_operator(operator_stack.pop())
+                        start = operator_stack[-1].index if operator_stack else 0
+                        raise exc_for_missing_operator(
+                            output_queue[start],
+                            output_queue[start + 1],
                         )
                     raise exc_for_token(
                         token, f"Operator `{operator_token}` is incorrectly used."
@@ -157,7 +242,7 @@ def tokens_to_ast(
             raise exc_for_token(
                 operator_stack[-1].token, "Could not find matching context marker."
             )
-        output_queue = operate(operator_stack.pop(), output_queue)
+        reduce_operator(operator_stack.pop())
 
     if output_queue:
         if len(output_queue) > 1:

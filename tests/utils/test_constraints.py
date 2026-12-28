@@ -120,11 +120,25 @@ class TestLinearConstraints:
         assert numpy.allclose(constraints.constraint_matrix, self.REF_MATRICES[case])
         assert numpy.allclose(constraints.constraint_values, self.REF_VALUES[case])
 
+    def test_from_spec_unary_list(self):
+        constraints = LinearConstraints.from_spec(
+            ["x = 0.7", "-z = 0.1"], variable_names=["x", "z"]
+        )
+        assert numpy.allclose(constraints.constraint_matrix, [[1, 0], [0, -1]])
+        assert numpy.allclose(constraints.constraint_values, [0.7, 0.1])
+
     def test_from_spec_passthrough(self):
         constraints = LinearConstraints.from_spec(
             "a + b + c = 0", variable_names=["a", "b", "c"]
         )
         assert LinearConstraints.from_spec(constraints) is constraints
+
+    def test_from_spec_empty_dict(self):
+        constraints = LinearConstraints.from_spec({}, variable_names=["a", "b", "c"])
+        assert constraints.constraint_matrix.shape == (0, 3)
+        assert constraints.constraint_values.shape == (0,)
+        assert constraints.n_constraints == 0
+        assert constraints.variable_names == ["a", "b", "c"]
 
     def test_invalid(self):
         with pytest.raises(
@@ -231,6 +245,25 @@ class TestLinearConstraintParser:
         "a + b, c + d": ([[1, 1, 0, 0], [0, 0, 1, 1]], [0, 0]),
         "a + b, c + d = 10": ([[1, 1, 0, 0], [0, 0, 1, 1]], [0, 10]),
         "a + b = 5, c + d = 10": ([[1, 1, 0, 0], [0, 0, 1, 1]], [5, 10]),
+        "a = -0.7e6": ([[1, 0, 0, 0]], [-700000.0]),
+        "a = - 0.7": ([[1, 0, 0, 0]], [-0.7]),
+        "a + b = -1": ([[1, 1, 0, 0]], [-1]),
+        "a = -b": ([[1, 1, 0, 0]], [0]),
+        "a = +1": ([[1, 0, 0, 0]], [1]),
+        "a = --1": ([[1, 0, 0, 0]], [1]),
+        "a = +-1": ([[1, 0, 0, 0]], [-1]),
+        "a = - - 1": ([[1, 0, 0, 0]], [1]),
+        "a + -b = 0": ([[1, -1, 0, 0]], [0]),
+        "a - -b = 0": ([[1, 1, 0, 0]], [0]),
+        "--a = 1": ([[1, 0, 0, 0]], [1]),
+        "a = 0.7, -b = 0.1": ([[1, 0, 0, 0], [0, -1, 0, 0]], [0.7, 0.1]),
+        "a = 0.7, +b = 0.1": ([[1, 0, 0, 0], [0, 1, 0, 0]], [0.7, 0.1]),
+        "a * -2 = 1": ([[-2, 0, 0, 0]], [1]),
+        "a / -2 = 1": ([[-0.5, 0, 0, 0]], [1]),
+        "a / -2 * 3 = 1": ([[-1.5, 0, 0, 0]], [1]),
+        "-2 * a = 1": ([[-2, 0, 0, 0]], [1]),
+        "a = -2 * b": ([[1, 2, 0, 0]], [0]),
+        "2 * -(a + b) = 1": ([[-2, -2, 0, 0]], [1]),
     }
 
     @pytest.mark.parametrize("spec,expected", TEST_CASES.items())
@@ -243,6 +276,16 @@ class TestLinearConstraintParser:
         matrix, values = LinearConstraintParser(self.COLUMNS).get_matrix("")
         assert matrix.shape == (0, 4)
         assert values.shape == (0,)
+
+    def test_ast_collapses_signs(self):
+        parser = LinearConstraintParser(self.COLUMNS)
+        assert parser.get_ast("a + -b").flatten(str_args=True) == ["-", "a", "b"]
+        assert parser.get_ast("a - -b").flatten(str_args=True) == ["+", "a", "b"]
+        assert parser.get_ast("a = --1").flatten(str_args=True) == [
+            "=",
+            "a",
+            ["+", "1"],
+        ]
 
     def test_string_literals(self):
         with pytest.raises(
@@ -269,6 +312,14 @@ class TestLinearConstraintParser:
         ):
             LinearConstraintParser(self.COLUMNS).get_matrix("a / b")
         with pytest.raises(
+            FormulaSyntaxError, match=re.escape("Operator `==` is incorrectly used.")
+        ):
+            LinearConstraintParser(self.COLUMNS).get_matrix("a == 1")
+        with pytest.raises(
+            FormulaSyntaxError, match=re.escape("Unknown operator '$'.")
+        ):
+            LinearConstraintParser(self.COLUMNS).get_matrix("a =$ 1")
+        with pytest.raises(
             RuntimeError,
             match=re.escape(
                 "The interaction operator ':' can only join variable names in linear constraints."
@@ -278,7 +329,7 @@ class TestLinearConstraintParser:
 
     def test_interaction_names(self):
         lc = LinearConstraints.from_spec(
-            "a:b = 0, 2 * a:b - 3 * C(g)[T.b]:x = 1, a:b:c = 0",
+            "a:b = 0, 2 * a:b - 3 * C(g)[T.b]:x = 1, a:b:c = 0, -a:b = 2",
             variable_names=["Intercept", "a", "b", "a:b", "C(g)[T.b]:x", "a:b:c"],
         )
         assert numpy.allclose(
@@ -287,6 +338,7 @@ class TestLinearConstraintParser:
                 [0, 0, 0, 1, 0, 0],
                 [0, 0, 0, 2, -3, 0],
                 [0, 0, 0, 0, 0, 1],
+                [0, 0, 0, -1, 0, 0],
             ],
         )
-        assert numpy.allclose(lc.constraint_values, [0, 1, 0])
+        assert numpy.allclose(lc.constraint_values, [0, 1, 0, 2])

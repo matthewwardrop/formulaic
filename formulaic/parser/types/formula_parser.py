@@ -6,8 +6,6 @@ from enum import IntEnum
 from typing import (
     Any,
     Literal,
-    Optional,
-    Union,
     overload,
 )
 
@@ -51,7 +49,7 @@ class FormulaParser:
         TERMS = 3
 
     operator_resolver: OperatorResolver
-    context: Optional[Mapping[str, Any]] = None
+    context: Mapping[str, Any] | None = None
 
     @overload
     def parse(
@@ -59,7 +57,7 @@ class FormulaParser:
         formula: str,
         *,
         target: Literal[FormulaParser.Target.FORMULA, "formula", 0],
-        context: Optional[Mapping[str, Any]] = None,
+        context: Mapping[str, Any] | None = None,
     ) -> str: ...
 
     @overload
@@ -68,7 +66,7 @@ class FormulaParser:
         formula: str,
         *,
         target: Literal[FormulaParser.Target.TOKENS, "tokens", 1],
-        context: Optional[Mapping[str, Any]] = None,
+        context: Mapping[str, Any] | None = None,
     ) -> Iterable[Token]: ...
 
     @overload
@@ -77,8 +75,8 @@ class FormulaParser:
         formula: str,
         *,
         target: Literal[FormulaParser.Target.AST, "ast", 2],
-        context: Optional[Mapping[str, Any]] = None,
-    ) -> Union[None, Token, ASTNode]: ...
+        context: Mapping[str, Any] | None = None,
+    ) -> None | Token | ASTNode: ...
 
     @overload
     def parse(
@@ -86,18 +84,16 @@ class FormulaParser:
         formula: str,
         *,
         target: Literal[FormulaParser.Target.TERMS, "terms", 3],
-        context: Optional[Mapping[str, Any]] = None,
+        context: Mapping[str, Any] | None = None,
     ) -> Structured[OrderedSet[Term]]: ...
 
     def parse(
         self,
         formula: str,
         *,
-        target: Union[Target, str, int] = Target.TERMS,
-        context: Optional[Mapping[str, Any]] = None,
-    ) -> Union[
-        str, Iterable[Token], Union[None, Token, ASTNode], Structured[OrderedSet[Term]]
-    ]:
+        target: Target | str | int = Target.TERMS,
+        context: Mapping[str, Any] | None = None,
+    ) -> str | Iterable[Token] | None | Token | ASTNode | Structured[OrderedSet[Term]]:
         """
         Parse the nominated `formula` string to the nominated `target`.
 
@@ -111,12 +107,14 @@ class FormulaParser:
         elif isinstance(target, str):
             target = self.Target[target.upper()]
 
-        out: Union[
-            str,
-            Iterable[Token],
-            Union[None, Token, ASTNode],
-            Structured[OrderedSet[Term]],
-        ] = formula
+        out: (
+            str
+            | Iterable[Token]
+            | None
+            | Token
+            | ASTNode
+            | Structured[OrderedSet[Term]]
+        ) = formula
         context = LayeredMapping(context or {}, self.context)
         if target >= self.Target.TOKENS:
             out = tokens = self.get_tokens_from_formula(formula, context=context)
@@ -143,7 +141,7 @@ class FormulaParser:
 
     def get_ast_from_tokens(
         self, tokens: Iterable[Token], *, context: MutableMapping[str, Any]
-    ) -> Union[None, Token, ASTNode]:
+    ) -> None | Token | ASTNode:
         """
         Assemble an abstract syntax tree for the nominated `tokens`.
 
@@ -159,7 +157,7 @@ class FormulaParser:
 
     def get_terms_from_ast(
         self,
-        ast: Union[None, Token, ASTNode],
+        ast: None | Token | ASTNode,
         *,
         context: MutableMapping[str, Any],
     ) -> Structured[OrderedSet[Term]]:
@@ -176,9 +174,9 @@ class FormulaParser:
         if ast is None:
             return Structured([])
 
-        terms: Union[
-            OrderedSet[Term], tuple[OrderedSet[Term]], Structured[OrderedSet[Term]]
-        ] = ast.to_terms(context=context)
+        terms: (
+            OrderedSet[Term] | tuple[OrderedSet[Term]] | Structured[OrderedSet[Term]]
+        ) = ast.to_terms(context=context)
         if not isinstance(terms, Structured):
             terms = Structured[OrderedSet[Term]](terms)
 
@@ -187,7 +185,7 @@ class FormulaParser:
     # Convenience methods for common use-cases.
 
     def get_tokens(
-        self, formula: str, *, context: Optional[Mapping[str, Any]] = None
+        self, formula: str, *, context: Mapping[str, Any] | None = None
     ) -> Iterable[Token]:
         """
         Parse the nominated `formula` string and return the resulting tokens.
@@ -200,8 +198,8 @@ class FormulaParser:
         return self.parse(formula, target=self.Target.TOKENS, context=context)
 
     def get_ast(
-        self, formula: str, *, context: Optional[Mapping[str, Any]] = None
-    ) -> Union[None, Token, ASTNode]:
+        self, formula: str, *, context: Mapping[str, Any] | None = None
+    ) -> None | Token | ASTNode:
         """
         Assemble an abstract syntax tree for the nominated `formula` string.
 
@@ -213,7 +211,7 @@ class FormulaParser:
         return self.parse(formula, target=self.Target.AST, context=context)
 
     def get_terms(
-        self, formula: str, *, context: Optional[Mapping[str, Any]] = None
+        self, formula: str, *, context: Mapping[str, Any] | None = None
     ) -> Structured[OrderedSet[Term]]:
         """
         Parse the nominated `formula` string and return the resulting terms.

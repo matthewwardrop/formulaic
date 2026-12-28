@@ -6,9 +6,7 @@ from collections.abc import Iterable, Mapping
 from typing import (
     Any,
     Generic,
-    Optional,
     TypeVar,
-    Union,
 )
 
 from formulaic.utils.structured import Structured
@@ -39,8 +37,8 @@ class ASTNode(Generic[ItemType]):
         self.args = args
 
     def to_terms(
-        self, *, context: Optional[Mapping[str, Any]] = None
-    ) -> Union[OrderedSet[Term], Structured[OrderedSet[Term]], tuple]:
+        self, *, context: Mapping[str, Any] | None = None
+    ) -> OrderedSet[Term] | Structured[OrderedSet[Term]] | tuple:
         """
         Evaluate this AST node and return the resulting set of `Term` instances.
 
@@ -65,6 +63,14 @@ class ASTNode(Generic[ItemType]):
                 )
                 if node.operator.structural or not node_args:
                     results[node] = node.operator.to_terms(*node_args, context=context)
+                elif len(node_args) == 1:
+                    arg = node_args[0]
+                    if isinstance(arg, Structured) and arg._has_root:
+                        results[node] = arg._update(
+                            root=node.operator.to_terms(arg.root, context=context)
+                        )
+                    else:
+                        results[node] = node.operator.to_terms(arg, context=context)
                 else:
                     results[node] = Structured._merge(
                         *node_args,

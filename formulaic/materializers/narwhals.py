@@ -14,7 +14,7 @@ import scipy.sparse as spsparse
 from interface_meta import override
 
 from formulaic.utils.cast import as_columns
-from formulaic.utils.null_handling import drop_rows as drop_nulls
+from formulaic.utils.null_handling import drop_rows as drop_rows_impl
 
 from .base import FormulaMaterializer
 
@@ -77,7 +77,7 @@ class NarwhalsMaterializer(FormulaMaterializer):
         drop_rows: Sequence[int],
     ) -> Any:
         if drop_rows:
-            values = drop_nulls(values, indices=drop_rows)
+            values = drop_rows_impl(values, indices=drop_rows)
         if spec.output == "sparse":
             return spsparse.csc_matrix(
                 numpy.array(values).reshape((values.shape[0], 1))
@@ -100,7 +100,7 @@ class NarwhalsMaterializer(FormulaMaterializer):
         from formulaic.transforms import encode_contrasts
 
         if drop_rows:
-            values = drop_nulls(values, indices=drop_rows)
+            values = drop_rows_impl(values, indices=drop_rows)
         if nw.dependencies.is_narwhals_series(values):
             values = values.to_pandas()
 

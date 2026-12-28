@@ -4,12 +4,11 @@ import ast
 import functools
 import itertools
 import re
-from collections.abc import Generator, Iterable, Mapping, MutableMapping
+from collections.abc import Iterable, Mapping, MutableMapping
 from dataclasses import dataclass, field
 from enum import Flag, auto
 from typing import (
     Any,
-    Union,
     cast,
 )
 
@@ -20,7 +19,7 @@ from formulaic.utils.layered_mapping import LayeredMapping
 from formulaic.utils.structured import Structured
 
 from .algos.sanitize_tokens import sanitize_tokens
-from .algos.tokenize import tokenize
+from .algos.tokenize import NUMERIC_LITERAL, tokenize
 from .types import (
     ASTNode,
     Factor,
@@ -76,7 +75,7 @@ class DefaultFormulaParser(FormulaParser):
 
         @classmethod
         def from_spec(
-            cls, flags: Union[DefaultFormulaParser.FeatureFlags, set[str]]
+            cls, flags: DefaultFormulaParser.FeatureFlags | set[str]
         ) -> DefaultFormulaParser.FeatureFlags:
             if isinstance(flags, DefaultFormulaParser.FeatureFlags):
                 return flags
@@ -208,7 +207,7 @@ class DefaultFormulaParser(FormulaParser):
         return tokens
 
     def get_terms_from_ast(
-        self, ast: Union[None, Token, ASTNode], *, context: MutableMapping[str, Any]
+        self, ast: None | Token | ASTNode, *, context: MutableMapping[str, Any]
     ) -> Structured[OrderedSet[Term]]:
         """
         Assemble the `Term` instances for a formula string. Depending on the
@@ -242,7 +241,7 @@ class DefaultFormulaParser(FormulaParser):
                                 "Numeric literals other than `1` can only be used "
                                 "to scale other terms. (tip: Use `:` rather than "
                                 "`*` when scaling terms)"
-                                if factor.expr.replace(".", "", 1).isnumeric()
+                                if NUMERIC_LITERAL.fullmatch(factor.expr)
                                 else "String literals are not valid in formulae."
                             ),
                         )
@@ -250,7 +249,7 @@ class DefaultFormulaParser(FormulaParser):
                     for factor in term.factors:
                         if (
                             factor.eval_method is Factor.EvalMethod.LITERAL
-                            and not factor.expr.replace(".", "", 1).isnumeric()
+                            and not NUMERIC_LITERAL.fullmatch(factor.expr)
                         ):
                             raise exc_for_token(
                                 factor.token or Token(),
@@ -464,7 +463,7 @@ class DefaultOperatorResolver(OperatorResolver):
             Operator(
                 "+",
                 arity=1,
-                precedence=100,
+                precedence=400,
                 associativity="right",
                 fixity="prefix",
                 to_terms=lambda terms: terms,
@@ -472,7 +471,7 @@ class DefaultOperatorResolver(OperatorResolver):
             Operator(
                 "-",
                 arity=1,
-                precedence=100,
+                precedence=400,
                 associativity="right",
                 fixity="prefix",
                 to_terms=lambda terms: OrderedSet(),
@@ -525,37 +524,17 @@ class DefaultOperatorResolver(OperatorResolver):
             Operator(
                 ".",
                 arity=0,
-                precedence=1000,
-                fixity="postfix",
+                fixity="nullary",
+                precedence=0,
                 to_terms=insert_unused_terms,
             ),
         ]
 
-    def resolve(
-        self,
-        token: Token,
-    ) -> Generator[tuple[Token, Iterable[Operator]], None, None]:
-        if token.token in self.operator_table:
-            yield from super().resolve(token)
-            return
-
-        symbol = token.token
-
-        # Keep track the number of "+" and "-" characters; if an odd number "-"
-        # than "-", else "+"
-        while True:
-            m = re.search(r"[+\-]{2,}", symbol)
-            if not m:
-                break
-            symbol = (
-                symbol[: m.start(0)] + "-"
-                if len(m.group(0).replace("+", "")) % 2
-                else "+" + symbol[m.end(0) :]
-            )
-
-        if symbol in self.operator_table:
-            yield self._resolve(token, symbol)
-            return
-
-        for sym in symbol:
-            yield self._resolve(token, sym)
+    def _translate_symbol(self, symbol: str) -> str:
+        # Collapse consecutive "+" and "-" characters: if an odd number of "-"
+        # then "-", else "+".
+        return re.sub(
+            r"[+\-]{2,}",
+            lambda m: "-" if m.group(0).count("-") % 2 else "+",
+            symbol,
+        )

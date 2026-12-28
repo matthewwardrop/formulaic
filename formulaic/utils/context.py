@@ -1,13 +1,13 @@
 import sys
 from collections.abc import Mapping
-from typing import Any, Optional, Union
+from typing import Any
 
 from .layered_mapping import LayeredMapping
 
 
 def capture_context(
-    context: Optional[Union[int, Mapping[str, Any]]] = 0,
-) -> Optional[Mapping[str, Any]]:
+    context: int | Mapping[str, Any] | None = 0,
+) -> Mapping[str, Any] | None:
     """
     Explicitly capture the context to be used by subsequent formula
     materialisations.

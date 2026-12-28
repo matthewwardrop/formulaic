@@ -6,7 +6,14 @@ import pandas
 import pytest
 import scipy.sparse
 
-from formulaic import Formula, ModelMatrices, ModelMatrix, ModelSpec, ModelSpecs
+from formulaic import (
+    Formula,
+    ModelMatrices,
+    ModelMatrix,
+    ModelSpec,
+    ModelSpecs,
+    model_matrix,
+)
 from formulaic.materializers.base import FormulaMaterializerMeta
 from formulaic.materializers.pandas import PandasMaterializer
 from formulaic.parser.types import Factor, Term
@@ -167,6 +174,26 @@ class TestModelSpec:
 
         m3 = model_spec.get_model_matrix(data2, output="sparse")
         assert isinstance(m3, scipy.sparse.spmatrix)
+
+    def test_get_model_matrix_drop_rows(self, model_spec):
+        df = pandas.DataFrame(
+            {
+                "A": ["a", "a", "a", "a"],
+                "a": [0.0, 1.0, numpy.nan, 2.0],
+            }
+        )
+
+        drop_rows = {0}
+        m = model_spec.get_model_matrix(df, drop_rows=drop_rows, output="pandas")
+        assert list(m.index) == [1, 3]
+        assert drop_rows == {0, 2}
+
+        drop_rows_override = {0}
+        m2 = model_spec.get_model_matrix(
+            df, drop_rows=drop_rows_override, ensure_full_rank=False
+        )
+        assert list(m2.index) == [1, 3]
+        assert drop_rows_override == {0, 2}
 
     @pytest.mark.filterwarnings(
         "ignore:Data has categories outside:formulaic.errors.DataMismatchWarning"
@@ -358,3 +385,34 @@ class TestModelSpec:
             ),
         ):
             ms.subset("a + b")
+
+    def test_model_specs_drop_rows(self):
+        df = pandas.DataFrame(
+            {
+                "y": [1.0, 2.0, 3.0, numpy.nan],
+                "x": [10.0, 20.0, numpy.nan, 40.0],
+            }
+        )
+
+        drop_rows = {0}
+        matrices = model_matrix("y ~ x", df, drop_rows=drop_rows)
+        assert list(matrices.lhs.index) == [1]
+        assert list(matrices.rhs.index) == [1]
+        assert drop_rows == {0, 2, 3}
+
+        spec = matrices.model_spec
+        assert isinstance(spec, ModelSpecs)
+
+        drop_rows_specs = {0}
+        matrices2 = spec.get_model_matrix(df, drop_rows=drop_rows_specs)
+        assert list(matrices2.lhs.index) == [1]
+        assert list(matrices2.rhs.index) == [1]
+        assert drop_rows_specs == {0, 2, 3}
+
+        drop_rows_override = {0}
+        matrices3 = spec.get_model_matrix(
+            df, drop_rows=drop_rows_override, output="pandas"
+        )
+        assert list(matrices3.lhs.index) == [1]
+        assert list(matrices3.rhs.index) == [1]
+        assert drop_rows_override == {0, 2, 3}

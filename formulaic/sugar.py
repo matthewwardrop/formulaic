@@ -1,5 +1,5 @@
 from collections.abc import Mapping
-from typing import Any, Optional, Union
+from typing import Any
 
 from .formula import FormulaSpec
 from .model_matrix import ModelMatrices, ModelMatrix
@@ -8,13 +8,13 @@ from .utils.context import capture_context
 
 
 def model_matrix(
-    spec: Union[FormulaSpec, ModelMatrix, ModelMatrices, ModelSpec, ModelSpecs],
+    spec: FormulaSpec | ModelMatrix | ModelMatrices | ModelSpec | ModelSpecs,
     data: Any,
     *,
-    context: Union[int, Mapping[str, Any]] = 0,
-    drop_rows: Optional[set[int]] = None,
+    context: int | Mapping[str, Any] = 0,
+    drop_rows: set[int] | None = None,
     **spec_overrides: Any,
-) -> Union[ModelMatrix, ModelMatrices]:
+) -> ModelMatrix | ModelMatrices:
     """
     Generate a model matrix directly from a formula or model spec.
 

@@ -9,8 +9,6 @@ from numbers import Number
 from typing import (
     TYPE_CHECKING,
     Any,
-    Optional,
-    Union,
     cast,
 )
 
@@ -22,6 +20,7 @@ from interface_meta import InterfaceMeta
 
 from formulaic.errors import DataMismatchWarning
 from formulaic.materializers.types import FactorValues
+from formulaic.utils.null_handling import drop_rows as drop_rows_impl
 from formulaic.utils.sentinels import UNSET
 from formulaic.utils.sparse import categorical_encode_series_to_sparse_csc_matrix
 from formulaic.utils.stateful_transforms import stateful_transform
@@ -34,11 +33,9 @@ if TYPE_CHECKING:
 
 def C(
     data: Any,
-    contrasts: Optional[
-        Union[Contrasts, dict[str, Iterable[Number]], numpy.ndarray]
-    ] = None,
+    contrasts: Contrasts | dict[str, Iterable[Number]] | numpy.ndarray | None = None,
     *,
-    levels: Optional[Iterable[str]] = None,
+    levels: Iterable[str] | None = None,
     spans_intercept: bool = True,
 ) -> FactorValues:
     """
@@ -73,7 +70,8 @@ def C(
         values = pandas.Series(
             values.__wrapped__ if isinstance(values, FactorValues) else values
         )
-        values = values.drop(index=values.index[drop_rows])
+        if drop_rows:
+            values = drop_rows_impl(values, indices=drop_rows)
         return encode_contrasts(
             values,
             contrasts=contrasts,
@@ -94,20 +92,18 @@ def C(
 @stateful_transform
 def encode_contrasts(  # pylint: disable=dangerous-default-value  # always replaced by stateful-transform
     data: Any,
-    contrasts: Union[
-        Contrasts,
-        dict[Hashable, Sequence[float]],
-        Sequence[Sequence[float]],
-        numpy.ndarray,
-        None,
-    ] = None,
+    contrasts: Contrasts
+    | dict[Hashable, Sequence[float]]
+    | Sequence[Sequence[float]]
+    | numpy.ndarray
+    | None = None,
     *,
-    levels: Optional[Iterable[str]] = None,
+    levels: Iterable[str] | None = None,
     reduced_rank: bool = False,
-    output: Optional[str] = None,
+    output: str | None = None,
     _state: dict[str, Any] = {},
-    _spec: Optional[ModelSpec] = None,
-) -> FactorValues[Union[pandas.DataFrame, spsparse.spmatrix]]:
+    _spec: ModelSpec | None = None,
+) -> FactorValues[pandas.DataFrame | spsparse.spmatrix]:
     """
     Encode a categorical dataset into one or more "contrasts".
 
@@ -142,11 +138,9 @@ def encode_contrasts(  # pylint: disable=dangerous-default-value  # always repla
     if not isinstance(contrasts, Contrasts):
         contrasts = CustomContrasts(
             cast(
-                Union[
-                    dict[Hashable, Sequence[float]],
-                    Sequence[Sequence[float]],
-                    numpy.ndarray,
-                ],
+                dict[Hashable, Sequence[float]]
+                | Sequence[Sequence[float]]
+                | numpy.ndarray,
                 contrasts,
             )
         )
@@ -208,11 +202,11 @@ class Contrasts(metaclass=InterfaceMeta):
 
     def apply(
         self,
-        dummies: Union[pandas.DataFrame, numpy.ndarray, spsparse.spmatrix],
+        dummies: pandas.DataFrame | numpy.ndarray | spsparse.spmatrix,
         levels: Sequence[Hashable],
         reduced_rank: bool = True,
-        output: Optional[str] = None,
-    ) -> FactorValues[Union[pandas.DataFrame, numpy.ndarray, spsparse.spmatrix]]:
+        output: str | None = None,
+    ) -> FactorValues[pandas.DataFrame | numpy.ndarray | spsparse.spmatrix]:
         """
         Apply the contrasts defined by this `Contrasts` instance to `dummies`
         (the dummy encoding of the values of interest).
@@ -306,11 +300,11 @@ class Contrasts(metaclass=InterfaceMeta):
 
     def _apply(
         self,
-        dummies: Union[pandas.DataFrame, spsparse.spmatrix],
+        dummies: pandas.DataFrame | spsparse.spmatrix,
         levels: Sequence[Hashable],
         reduced_rank: bool = True,
         sparse: bool = False,
-    ) -> Union[pandas.DataFrame, numpy.ndarray, spsparse.spmatrix]:
+    ) -> pandas.DataFrame | numpy.ndarray | spsparse.spmatrix:
         coding_matrix = self.get_coding_matrix(levels, reduced_rank, sparse=sparse)
         return (dummies if sparse else dummies.values) @ coding_matrix
 
@@ -321,7 +315,7 @@ class Contrasts(metaclass=InterfaceMeta):
         levels: Sequence[Hashable],
         reduced_rank: bool = True,
         sparse: bool = False,
-    ) -> Union[pandas.DataFrame, spsparse.spmatrix]:
+    ) -> pandas.DataFrame | spsparse.spmatrix:
         """
         Generate the coding matrix; i.e. the matrix with column vectors
         representing the encoding to use for the corresponding level.
@@ -352,7 +346,7 @@ class Contrasts(metaclass=InterfaceMeta):
         levels: Sequence[Hashable],
         reduced_rank: bool = True,
         sparse: bool = False,
-    ) -> Union[numpy.ndarray, spsparse.spmatrix]:
+    ) -> numpy.ndarray | spsparse.spmatrix:
         """
         Subclasses must override this method to implement the generation of the
         coding matrix.
@@ -384,7 +378,7 @@ class Contrasts(metaclass=InterfaceMeta):
         levels: Sequence[Hashable],
         reduced_rank: bool = True,
         sparse: bool = False,
-    ) -> Union[pandas.DataFrame, spsparse.spmatrix]:
+    ) -> pandas.DataFrame | spsparse.spmatrix:
         """
         Generate the coefficient matrix; i.e. the matrix with rows representing
         the contrasts effectively computed during a regression, with columns
@@ -413,7 +407,7 @@ class Contrasts(metaclass=InterfaceMeta):
         levels: Sequence[Hashable],
         reduced_rank: bool = True,
         sparse: bool = False,
-    ) -> Union[numpy.ndarray, spsparse.spmatrix]:
+    ) -> numpy.ndarray | spsparse.spmatrix:
         coding_matrix = self.get_coding_matrix(
             levels, reduced_rank=reduced_rank, sparse=sparse
         )
@@ -506,11 +500,11 @@ class TreatmentContrasts(Contrasts):
     @Contrasts.override
     def _apply(
         self,
-        dummies: Union[pandas.DataFrame, spsparse.spmatrix],
+        dummies: pandas.DataFrame | spsparse.spmatrix,
         levels: Sequence[Hashable],
         reduced_rank: bool = True,
         sparse: bool = False,
-    ) -> Union[pandas.DataFrame, numpy.ndarray, spsparse.spmatrix]:
+    ) -> pandas.DataFrame | numpy.ndarray | spsparse.spmatrix:
         if reduced_rank:
             drop_index = self._find_base_index(levels)
             mask = numpy.ones(len(levels), dtype=bool)
@@ -538,7 +532,7 @@ class TreatmentContrasts(Contrasts):
         levels: Sequence[Hashable],
         reduced_rank: bool = True,
         sparse: bool = False,
-    ) -> Union[numpy.ndarray, spsparse.spmatrix]:
+    ) -> numpy.ndarray | spsparse.spmatrix:
         n = len(levels)
         if sparse:
             matrix = spsparse.eye(n).tocsc()
@@ -623,7 +617,7 @@ class SumContrasts(Contrasts):
         levels: Sequence[Hashable],
         reduced_rank: bool = True,
         sparse: bool = False,
-    ) -> Union[numpy.ndarray, spsparse.spmatrix]:
+    ) -> numpy.ndarray | spsparse.spmatrix:
         n = len(levels)
         if not reduced_rank:
             return spsparse.eye(n).tocsc() if sparse else numpy.eye(n)
@@ -676,7 +670,7 @@ class HelmertContrasts(Contrasts):
         levels: Sequence[Hashable],
         reduced_rank: bool = True,
         sparse: bool = False,
-    ) -> Union[numpy.ndarray, spsparse.spmatrix]:
+    ) -> numpy.ndarray | spsparse.spmatrix:
         n = len(levels)
         if not reduced_rank:
             return spsparse.eye(n).tocsc() if sparse else numpy.eye(n)
@@ -745,7 +739,7 @@ class DiffContrasts(Contrasts):
         levels: Sequence[Hashable],
         reduced_rank: bool = True,
         sparse: bool = False,
-    ) -> Union[numpy.ndarray, spsparse.spmatrix]:
+    ) -> numpy.ndarray | spsparse.spmatrix:
         n = len(levels)
         if not reduced_rank:
             return spsparse.eye(n).tocsc() if sparse else numpy.eye(n)
@@ -804,7 +798,7 @@ class PolyContrasts(Contrasts):
         3: ".C",
     }
 
-    scores: Optional[Sequence[float]] = None
+    scores: Sequence[float] | None = None
 
     @Contrasts.override
     def _get_coding_matrix(
@@ -812,7 +806,7 @@ class PolyContrasts(Contrasts):
         levels: Sequence[Hashable],
         reduced_rank: bool = True,
         sparse: bool = False,
-    ) -> Union[numpy.ndarray, spsparse.spmatrix]:
+    ) -> numpy.ndarray | spsparse.spmatrix:
         n = len(levels)
         if not reduced_rank:
             return spsparse.eye(n).tocsc() if sparse else numpy.eye(n)
@@ -854,14 +848,14 @@ class CustomContrasts(Contrasts):
     """
 
     contrasts: numpy.ndarray
-    names: Optional[Sequence[Hashable]] = None
+    names: Sequence[Hashable] | None = None
 
     def __init__(
         self,
-        contrasts: Union[
-            dict[Hashable, Sequence[float]], Sequence[Sequence[float]], numpy.ndarray
-        ],
-        names: Optional[Sequence[Hashable]] = None,
+        contrasts: dict[Hashable, Sequence[float]]
+        | Sequence[Sequence[float]]
+        | numpy.ndarray,
+        names: Sequence[Hashable] | None = None,
     ):
         if isinstance(contrasts, dict):
             if names is None:
@@ -884,7 +878,7 @@ class CustomContrasts(Contrasts):
         levels: Sequence[Hashable],
         reduced_rank: bool = True,
         sparse: bool = False,
-    ) -> Union[numpy.ndarray, spsparse.spmatrix]:
+    ) -> numpy.ndarray | spsparse.spmatrix:
         if sparse:
             return spsparse.csc_matrix(self.contrasts)
         return self.contrasts
@@ -951,7 +945,7 @@ class ContrastsState:
 
     def get_coding_matrix(
         self, reduced_rank: bool = True, sparse: bool = False
-    ) -> Union[pandas.DataFrame, spsparse.spmatrix]:
+    ) -> pandas.DataFrame | spsparse.spmatrix:
         """
         Generate the coding matrix used during materialization; i.e. the matrix
         with column vectors representing the encoding to use for the
@@ -969,7 +963,7 @@ class ContrastsState:
 
     def get_coefficient_matrix(
         self, reduced_rank: bool = True, sparse: bool = False
-    ) -> Union[pandas.DataFrame, spsparse.spmatrix]:
+    ) -> pandas.DataFrame | spsparse.spmatrix:
         """
         Generate the coefficient matrix corresponding to the coding matrix used
         during materialization; i.e. the matrix with rows representing the

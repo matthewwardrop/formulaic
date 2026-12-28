@@ -3,12 +3,12 @@ from __future__ import annotations
 import ast
 import functools
 import itertools
+import re
 from collections.abc import Iterable, Mapping, Sequence
 from numbers import Number
 from typing import (
     Any,
     Literal,
-    Optional,
     Union,
     cast,
 )
@@ -55,7 +55,7 @@ class LinearConstraints:
 
     @classmethod
     def from_spec(
-        cls, spec: LinearConstraintSpec, variable_names: Optional[Sequence[str]] = None
+        cls, spec: LinearConstraintSpec, variable_names: Sequence[str] | None = None
     ) -> LinearConstraints:
         """
         Construct a `LinearConstraints` instance from a specification.
@@ -103,6 +103,12 @@ class LinearConstraints:
                 ).get_matrix(key)
                 matrices.append(matrix)
                 constants.append(values + numpy.array(constant))
+            if not matrices:
+                return cls(
+                    numpy.empty((0, len(variable_names))),
+                    numpy.array([]),
+                    variable_names=variable_names,
+                )
             return cls(
                 numpy.vstack(matrices),
                 numpy.hstack(constants),
@@ -116,7 +122,7 @@ class LinearConstraints:
         self,
         constraint_matrix: numpy.typing.ArrayLike,
         constraint_values: numpy.typing.ArrayLike,
-        variable_names: Optional[Sequence[str]] = None,
+        variable_names: Sequence[str] | None = None,
     ):
         """
         Attributes:
@@ -208,7 +214,7 @@ class LinearConstraintParser:
     def __init__(
         self,
         variable_names: Sequence[str],
-        operator_resolver: Optional[OperatorResolver] = None,
+        operator_resolver: OperatorResolver | None = None,
     ):
         self.variable_names = variable_names
         self.operator_resolver = operator_resolver or ConstraintOperatorResolver()
@@ -222,7 +228,7 @@ class LinearConstraintParser:
         """
         return [ConstraintToken.for_token(token) for token in tokenize(formula)]
 
-    def get_ast(self, formula: str) -> Optional[ASTNode]:
+    def get_ast(self, formula: str) -> ASTNode | None:
         """
         Assemble an abstract syntax tree for the nominated `formula` string.
 
@@ -231,7 +237,7 @@ class LinearConstraintParser:
                 generated.
         """
         return cast(
-            Optional[ASTNode],
+            ASTNode | None,
             tokens_to_ast(
                 self.get_tokens(formula),
                 operator_resolver=self.operator_resolver,
@@ -240,7 +246,7 @@ class LinearConstraintParser:
 
     def get_terms(
         self, formula: str
-    ) -> Union[None, list[ScaledFactor], tuple[list[ScaledFactor], ...]]:
+    ) -> None | list[ScaledFactor] | tuple[list[ScaledFactor], ...]:
         """
         Build the `ScaledFactor` instances for a constraint formula string.
 
@@ -251,7 +257,7 @@ class LinearConstraintParser:
         if not ast:
             return None
         return cast(
-            Union[None, list[ScaledFactor], tuple[list[ScaledFactor], ...]],
+            None | list[ScaledFactor] | tuple[list[ScaledFactor], ...],
             ast.to_terms(),
         )
 
@@ -316,7 +322,7 @@ class ConstraintToken(Token):
         )
 
     def to_terms(  # type: ignore[override]
-        self, *, context: Optional[Mapping[str, Any]] = None
+        self, *, context: Mapping[str, Any] | None = None
     ) -> set[ScaledFactor]:
         if self.kind is Token.Kind.VALUE:
             factor = ast.literal_eval(self.token)
@@ -340,7 +346,7 @@ class ScaledFactor:
         scale: The scalar value to be used as the coefficient of this factor.
     """
 
-    def __init__(self, factor: Union[Factor, Literal[1]], *, scale: float = 1):
+    def __init__(self, factor: Factor | Literal[1], *, scale: float = 1):
         self.factor = factor
         self.scale = scale
 
@@ -528,7 +534,7 @@ class ConstraintOperatorResolver(
             Operator(
                 "+",
                 arity=1,
-                precedence=100,
+                precedence=250,
                 associativity="right",
                 fixity="prefix",
                 to_terms=lambda arg: arg,
@@ -536,7 +542,7 @@ class ConstraintOperatorResolver(
             Operator(
                 "-",
                 arity=1,
-                precedence=100,
+                precedence=250,
                 associativity="right",
                 fixity="prefix",
                 to_terms=lambda arg: negate_terms(arg),
@@ -563,3 +569,12 @@ class ConstraintOperatorResolver(
                 to_terms=lambda lhs, rhs: join_interaction(lhs, rhs),
             ),
         ]
+
+    def _translate_symbol(self, symbol: str) -> str:
+        # Collapse consecutive "+" and "-" characters: if an odd number of "-"
+        # then "-", else "+".
+        return re.sub(
+            r"[+\-]{2,}",
+            lambda m: "-" if m.group(0).count("-") % 2 else "+",
+            symbol,
+        )

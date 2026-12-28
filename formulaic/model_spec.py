@@ -6,8 +6,6 @@ from dataclasses import dataclass, field, replace
 from typing import (
     TYPE_CHECKING,
     Any,
-    Optional,
-    Union,
     cast,
 )
 
@@ -69,11 +67,11 @@ class ModelSpec:
     @classmethod
     def from_spec(
         cls,
-        spec: Union[FormulaSpec, ModelMatrix, ModelMatrices, ModelSpec, ModelSpecs],
+        spec: FormulaSpec | ModelMatrix | ModelMatrices | ModelSpec | ModelSpecs,
         *,
-        context: Optional[Mapping[str, Any]] = None,
+        context: Mapping[str, Any] | None = None,
         **attrs: Any,
-    ) -> Union[ModelSpec, ModelSpecs]:
+    ) -> ModelSpec | ModelSpecs:
         """
         Construct a `ModelSpec` (or `Structured[ModelSpec]`) instance for the
         nominated `spec`, setting and/or overriding any `ModelSpec` attributes
@@ -92,7 +90,7 @@ class ModelSpec:
         """
         from .model_matrix import ModelMatrix
 
-        def prepare_model_spec(obj: Any) -> Union[ModelSpec, ModelSpecs]:
+        def prepare_model_spec(obj: Any) -> ModelSpec | ModelSpecs:
             if isinstance(obj, ModelMatrix):
                 obj = obj.model_spec
             if isinstance(obj, ModelSpec):
@@ -110,15 +108,15 @@ class ModelSpec:
 
     # Configuration attributes
     formula: SimpleFormula
-    materializer: Optional[str] = None
-    materializer_params: Optional[dict[str, Any]] = None
+    materializer: str | None = None
+    materializer_params: dict[str, Any] | None = None
     ensure_full_rank: bool = True
     na_action: NAAction = NAAction.DROP
-    output: Optional[str] = None
+    output: str | None = None
     cluster_by: ClusterBy = ClusterBy.NONE
 
     # State attributes
-    structure: Optional[list[EncodedTermStructure]] = None
+    structure: list[EncodedTermStructure] | None = None
     transform_state: dict = field(default_factory=dict)
     encoder_state: dict = field(default_factory=dict)
 
@@ -171,7 +169,7 @@ class ModelSpec:
         """
         return {name: i for i, name in enumerate(self.column_names)}
 
-    def get_column_indices(self, columns: Union[str, Sequence[str]]) -> list[int]:
+    def get_column_indices(self, columns: str | Sequence[str]) -> list[int]:
         """
         Generate a list of column indices corresponding to the nominated column
         names. This is useful when you want to slice a model matrix by specific
@@ -386,9 +384,7 @@ class ModelSpec:
             for variable, terms in self.variable_terms.items()
         }
 
-    def get_variable_indices(
-        self, variables: Sequence[Union[str, Variable]]
-    ) -> list[int]:
+    def get_variable_indices(self, variables: Sequence[str | Variable]) -> list[int]:
         """
         Generate a list of column indices corresponding to the columns associated
         with the nominated variables. This is useful when you want to slice a model
@@ -405,13 +401,13 @@ class ModelSpec:
         ]
 
     @cached_property
-    def variables_by_source(self) -> dict[Optional[str], set[Variable]]:
+    def variables_by_source(self) -> dict[str | None, set[Variable]]:
         """
         A mapping of source name to the set of variables drawn from that source.
         Formulaic, by default, has three top-level sources of variables:
         'data', 'transforms', and 'context'.
         """
-        variables_by_source: dict[Optional[str], set[Variable]] = defaultdict(set)
+        variables_by_source: dict[str | None, set[Variable]] = defaultdict(set)
         for variable in self.variables:
             variables_by_source[variable.source].add(variable)
         return dict(variables_by_source)
@@ -433,7 +429,7 @@ class ModelSpec:
             return self.formula.required_variables
         return {v.root for v in self.variables_by_source.get("data", set())}
 
-    def get_slice(self, columns_identifier: Union[int, str, Term, slice]) -> slice:
+    def get_slice(self, columns_identifier: int | str | Term | slice) -> slice:
         """
         Generate a `slice` instance corresponding to the columns associated with
         the nominated `columns_identifier`. While this is provided for
@@ -476,7 +472,7 @@ class ModelSpec:
     # Utility methods
 
     def get_materializer(
-        self, data: Any, context: Optional[Mapping[str, Any]] = None
+        self, data: Any, context: Mapping[str, Any] | None = None
     ) -> FormulaMaterializer:
         """
         Construct a `FormulaMaterializer` instance for `data` that can be used
@@ -496,8 +492,8 @@ class ModelSpec:
     def get_model_matrix(
         self,
         data: Any,
-        context: Optional[Mapping[str, Any]] = None,
-        drop_rows: Optional[set[int]] = None,
+        context: Mapping[str, Any] | None = None,
+        drop_rows: set[int] | None = None,
         **attr_overrides: Any,
     ) -> ModelMatrix:
         """
@@ -517,7 +513,9 @@ class ModelSpec:
                 running `ModelSpec.update(**attr_overrides)`.
         """
         if attr_overrides:
-            return self.update(**attr_overrides).get_model_matrix(data, context=context)
+            return self.update(**attr_overrides).get_model_matrix(
+                data, context=context, drop_rows=drop_rows
+            )
         return cast(
             "ModelMatrix",
             self.get_materializer(data, context=context).get_model_matrix(
@@ -678,8 +676,8 @@ class ModelSpecs(Structured[ModelSpec]):
     def get_model_matrix(
         self,
         data: Any,
-        context: Optional[Mapping[str, Any]] = None,
-        drop_rows: Optional[set[int]] = None,
+        context: Mapping[str, Any] | None = None,
+        drop_rows: set[int] | None = None,
         **attr_overrides: Any,
     ) -> ModelMatrices:
         """
@@ -738,7 +736,7 @@ class ModelSpecs(Structured[ModelSpec]):
                 materializer = FormulaMaterializer.for_materializer(materializer)
             return materializer(  # type: ignore
                 data, context=context, **(materializer_params or {})
-            ).get_model_matrix(self)
+            ).get_model_matrix(self, drop_rows=drop_rows)
 
         return cast(
             ModelMatrices,
@@ -765,7 +763,7 @@ class ModelSpecs(Structured[ModelSpec]):
         """
 
         def map_formula_structure_onto_model_spec(
-            formula: SimpleFormula, context: tuple[Union[int, str], ...]
+            formula: SimpleFormula, context: tuple[int | str, ...]
         ) -> ModelSpec:
             try:
                 return self[context].subset(formula)

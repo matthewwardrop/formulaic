@@ -2,19 +2,18 @@ from __future__ import annotations
 
 import sys
 from abc import ABCMeta, abstractmethod
-from collections.abc import Generator, Iterable, Mapping, MutableSequence
+from collections.abc import Callable, Generator, Iterable, Mapping, MutableSequence
 from enum import Enum
 from typing import (
     Any,
-    Callable,
-    Optional,
+    TypeAlias,
     TypeVar,
     Union,
     cast,
     overload,
 )
 
-from typing_extensions import Self, TypeAlias
+from typing_extensions import Self
 
 from formulaic.utils.sentinels import MISSING, MissingType
 
@@ -30,8 +29,8 @@ from .utils.variables import Variable
 FormulaSpec: TypeAlias = Union[
     "Formula",
     str,
-    list[Union[str, Term]],
-    set[Union[str, Term]],
+    list[str | Term],
+    set[str | Term],
     dict[str, "FormulaSpec"],
     tuple["FormulaSpec", ...],
     Structured["FormulaSpec"],
@@ -62,12 +61,12 @@ class _FormulaMeta(ABCMeta):
 
     def __call__(
         cls,
-        root: Union[FormulaSpec, MissingType] = MISSING,
+        root: FormulaSpec | MissingType = MISSING,
         *,
-        _ordering: Union[OrderingMethod, str] = OrderingMethod.DEGREE,
-        _parser: Optional[FormulaParser] = None,
-        _nested_parser: Optional[FormulaParser] = None,
-        _context: Optional[Mapping[str, Any]] = None,
+        _ordering: OrderingMethod | str = OrderingMethod.DEGREE,
+        _parser: FormulaParser | None = None,
+        _nested_parser: FormulaParser | None = None,
+        _context: Mapping[str, Any] | None = None,
         **structure: FormulaSpec,
     ) -> Formula:
         """
@@ -130,11 +129,11 @@ class _FormulaMeta(ABCMeta):
         cls,
         spec: FormulaSpec,
         *,
-        ordering: Union[OrderingMethod, str] = OrderingMethod.DEGREE,
-        parser: Optional[FormulaParser] = None,
-        nested_parser: Optional[FormulaParser] = None,
-        context: Optional[Mapping[str, Any]] = None,
-    ) -> Union[SimpleFormula, StructuredFormula]:
+        ordering: OrderingMethod | str = OrderingMethod.DEGREE,
+        parser: FormulaParser | None = None,
+        nested_parser: FormulaParser | None = None,
+        context: Mapping[str, Any] | None = None,
+    ) -> SimpleFormula | StructuredFormula:
         """
         Construct a `SimpleFormula` or `StructuredFormula` instance from a
         specification.
@@ -154,7 +153,7 @@ class _FormulaMeta(ABCMeta):
                 formula `spec`. Can be: "none", "degree" (default), or "sort".
         """
         if isinstance(spec, Formula):
-            return cast(Union[SimpleFormula, StructuredFormula], spec)
+            return cast(SimpleFormula | StructuredFormula, spec)
 
         nested_parser = nested_parser or parser or DEFAULT_NESTED_PARSER
         parser = parser or DEFAULT_PARSER
@@ -253,12 +252,12 @@ class Formula(metaclass=_FormulaMeta):
     @abstractmethod
     def __init__(
         self,
-        root: Union[FormulaSpec, MissingType] = MISSING,
+        root: FormulaSpec | MissingType = MISSING,
         *,
-        _parser: Optional[FormulaParser] = None,
-        _nested_parser: Optional[FormulaParser] = None,
-        _ordering: Union[OrderingMethod, str] = OrderingMethod.DEGREE,
-        _context: Optional[Mapping[str, Any]] = None,
+        _parser: FormulaParser | None = None,
+        _nested_parser: FormulaParser | None = None,
+        _ordering: OrderingMethod | str = OrderingMethod.DEGREE,
+        _context: Mapping[str, Any] | None = None,
         **structure: FormulaSpec,
     ):
         """
@@ -272,10 +271,10 @@ class Formula(metaclass=_FormulaMeta):
     def get_model_matrix(
         self,
         data: Any,
-        context: Optional[Mapping[str, Any]] = None,
-        drop_rows: Optional[set[int]] = None,
+        context: Mapping[str, Any] | None = None,
+        drop_rows: set[int] | None = None,
         **spec_overrides: Any,
-    ) -> Union[ModelMatrix, Structured[ModelMatrix]]:
+    ) -> ModelMatrix | Structured[ModelMatrix]:
         """
         Build the model matrix (or matrices) realisation of this formula for the
         nominated `data`.
@@ -354,12 +353,12 @@ class SimpleFormula(
 
     def __init__(
         self,
-        root: Union[Iterable[Term], MissingType] = MISSING,
+        root: Iterable[Term] | MissingType = MISSING,
         *,
-        _ordering: Union[OrderingMethod, str] = OrderingMethod.DEGREE,
-        _parser: Optional[FormulaParser] = None,
-        _nested_parser: Optional[FormulaParser] = None,
-        _context: Optional[Mapping[str, Any]] = None,
+        _ordering: OrderingMethod | str = OrderingMethod.DEGREE,
+        _parser: FormulaParser | None = None,
+        _nested_parser: FormulaParser | None = None,
+        _context: Mapping[str, Any] | None = None,
         **structure: FormulaSpec,
     ):
         if root is MISSING:
@@ -392,7 +391,7 @@ class SimpleFormula(
                 f"All components of a `SimpleFormula` should be `Term` instances. Found: {repr(terms)}. To use formula strings, please use `Formula` or `StructuredFormula` instead."
             )
 
-    def _reorder(self, ordering: Optional[OrderingMethod] = None) -> None:
+    def _reorder(self, ordering: OrderingMethod | None = None) -> None:
         """
         Reorder the terms in this container in-place according to the specified
         ordering method.
@@ -422,7 +421,7 @@ class SimpleFormula(
     @overload
     def __getitem__(self, key: slice) -> SimpleFormula: ...
 
-    def __getitem__(self, key: Union[int, slice]) -> Union[Term, SimpleFormula]:
+    def __getitem__(self, key: int | slice) -> Term | SimpleFormula:
         if isinstance(key, slice):
             return self.__class__(self.__terms[key], _ordering=self.ordering)
         else:
@@ -495,10 +494,10 @@ class SimpleFormula(
     def get_model_matrix(
         self,
         data: Any,
-        context: Optional[Mapping[str, Any]] = None,
-        drop_rows: Optional[set[int]] = None,
+        context: Mapping[str, Any] | None = None,
+        drop_rows: set[int] | None = None,
         **spec_overrides: Any,
-    ) -> Union[ModelMatrix, Structured[ModelMatrix]]:
+    ) -> ModelMatrix | Structured[ModelMatrix]:
         """
         Build the model matrix (or matrices) realisation of this formula for the
         nominated `data`.
@@ -587,13 +586,11 @@ class SimpleFormula(
     )
     def _map(
         self,
-        func: Union[
-            Callable[[SimpleFormula], Any],
-            Callable[[SimpleFormula, tuple[Union[str, int], ...]], Any],
-        ],
+        func: Callable[[SimpleFormula], Any]
+        | Callable[[SimpleFormula, tuple[str | int, ...]], Any],
         recurse: bool = True,
-        as_type: Optional[type[Structured]] = None,
-        _context: tuple[Union[str, int], ...] = (),
+        as_type: type[Structured] | None = None,
+        _context: tuple[str | int, ...] = (),
     ) -> Any:
         try:
             return func(self, ())  # type: ignore
@@ -667,12 +664,12 @@ class StructuredFormula(Structured[SimpleFormula], Formula):
 
     def __init__(
         self,
-        root: Union[FormulaSpec, MissingType] = MISSING,
+        root: FormulaSpec | MissingType = MISSING,
         *,
-        _ordering: Union[OrderingMethod, str] = OrderingMethod.DEGREE,
-        _parser: Optional[FormulaParser] = None,
-        _nested_parser: Optional[FormulaParser] = None,
-        _context: Optional[Mapping[str, Any]] = None,
+        _ordering: OrderingMethod | str = OrderingMethod.DEGREE,
+        _parser: FormulaParser | None = None,
+        _nested_parser: FormulaParser | None = None,
+        _context: Mapping[str, Any] | None = None,
         **structure: FormulaSpec,
     ):
         self._ordering = OrderingMethod(_ordering)
@@ -684,7 +681,7 @@ class StructuredFormula(Structured[SimpleFormula], Formula):
 
     def _prepare_item(  # type: ignore[override]
         self, key: str, item: FormulaSpec
-    ) -> Union[SimpleFormula, StructuredFormula]:
+    ) -> SimpleFormula | StructuredFormula:
         """
         Convert incoming formula items into either a `SimpleFormula` or a nested
         `StructuredFormula` instance.
@@ -697,7 +694,7 @@ class StructuredFormula(Structured[SimpleFormula], Formula):
             item: The specification to convert.
         """
         if isinstance(item, Formula):
-            return cast(Union[SimpleFormula, StructuredFormula], item)
+            return cast(SimpleFormula | StructuredFormula, item)
         return Formula.from_spec(
             item,
             ordering=self._ordering,
@@ -709,10 +706,10 @@ class StructuredFormula(Structured[SimpleFormula], Formula):
     def get_model_matrix(
         self,
         data: Any,
-        context: Optional[Mapping[str, Any]] = None,
-        drop_rows: Optional[set[int]] = None,
+        context: Mapping[str, Any] | None = None,
+        drop_rows: set[int] | None = None,
         **spec_overrides: Any,
-    ) -> Union[ModelMatrix, Structured[ModelMatrix]]:
+    ) -> ModelMatrix | Structured[ModelMatrix]:
         """
         Build the model matrix (or matrices) realisation of this formula for the
         nominated `data`.
@@ -761,7 +758,7 @@ class StructuredFormula(Structured[SimpleFormula], Formula):
         self,
         *wrt: str,
         use_sympy: bool = False,
-    ) -> SimpleFormula:
+    ) -> StructuredFormula:
         """
         Take the gradient of this formula with respect to the variables in
         `wrt`.
@@ -776,7 +773,7 @@ class StructuredFormula(Structured[SimpleFormula], Formula):
             use_sympy: Whether to use sympy to perform symbolic differentiation.
         """
         return cast(
-            SimpleFormula,
+            StructuredFormula,
             self._map(lambda formula: formula.differentiate(*wrt, use_sympy=use_sympy)),
         )
 

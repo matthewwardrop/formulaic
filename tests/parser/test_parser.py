@@ -131,9 +131,37 @@ FORMULA_TO_TERMS = {
     "-0": ["1"],
     "+x": ["1", "x"],
     "-x": ["1"],
+    "1 + -x": ["1"],
+    "a + -b": ["1", "a"],
+    "a + (-b)": ["1", "a"],
+    "a * -x": ["1", "a"],
+    "a * +x": ["1", "a", "x", "a:x"],
+    "a : -x": ["1"],
+    "a * b + c": ["1", "a", "b", "a:b", "c"],
+    "a * b - c": ["1", "a", "b", "a:b"],
+    "a * -b * c": ["1", "a", "c", "a:c"],
+    "a * 0 * c": ["1", "a", "c", "a:c"],
+    "a / +b * c": ["1", "a", "a:b", "c", "a:c", "a:b:c"],
+    "x / -2 * b": ["1", "x", "b", "x:b"],
+    "a * 0": ["1", "a"],
+    "a : 0": ["1"],
+    "a * -[b ~ c]": {
+        "root": ["1", "a"],
+        "deps": ({"lhs": ["b"], "rhs": ["1", "c"]},),
+    },
+    "-c : [a ~ b]": {
+        "root": ["1"],
+        "deps": ({"lhs": ["a"], "rhs": ["1", "b"]},),
+    },
     # Quoting
     "`a|b~c*d`": ["1", "a|b~c*d"],
     "{a | b | c}": ["1", "a | b | c"],
+    "f('a)b')": ["1", "f('a)b')"],
+    "C(a, levels=['u(', 'v'])": ["1", "C(a, levels=['u(', 'v'])"],
+    'C(a, levels=["u)", "v"])': ["1", "C(a, levels=['u)', 'v'])"],
+    "{ {'a': 1} }": ["1", "{'a': 1}"],
+    r'f("a\"b)c")': ["1", "f('a\"b)c')"],
+    "f({1: 2})": ["1", "f({1: 2})"],
     # Wildcards
     ".": ["1", "a", "b", "c"],
     ".^2": ["1", "a", "a:b", "a:c", "b", "b:c", "c"],
@@ -142,6 +170,22 @@ FORMULA_TO_TERMS = {
         "lhs": ["a"],
         "rhs": ["1", "b", "c"],
     },
+    # Operator collapsing
+    "a | --b ~ c": {"lhs": (["a"], ["b"]), "rhs": ["1", "c"]},
+    "a | ---b ~ c": {"lhs": (["a"], []), "rhs": ["1", "c"]},
+    "a | ++b ~ c": {"lhs": (["a"], ["b"]), "rhs": ["1", "c"]},
+    "a | +-b ~ c": {"lhs": (["a"], []), "rhs": ["1", "c"]},
+    "a ~ --b": {"lhs": ["a"], "rhs": ["1", "b"]},
+    "a ~ ---b": {"lhs": ["a"], "rhs": ["1"]},
+    "a + --b": ["1", "a", "b"],
+    "a - --b": ["1", "a"],
+}
+
+FORMULA_TO_TERMS_NO_INTERCEPT = {
+    "a ~ --b": {"lhs": ["a"], "rhs": ["b"]},
+    "a ~ ---b": {"lhs": ["a"], "rhs": []},
+    "a ~ ++b": {"lhs": ["a"], "rhs": ["b"]},
+    "a ~ +-b": {"lhs": ["a"], "rhs": []},
 }
 
 PARSER = DefaultFormulaParser(feature_flags={"all"})
@@ -169,6 +213,19 @@ class TestFormulaParser:
             comp = [str(term) for term in generated_terms]
         assert comp == terms
 
+    @pytest.mark.parametrize("formula,terms", FORMULA_TO_TERMS_NO_INTERCEPT.items())
+    def test_to_terms_no_intercept(self, formula, terms):
+        generated_terms: Structured[list[Term]] = PARSER_NO_INTERCEPT.get_terms(
+            formula, context=PARSER_CONTEXT
+        )
+        if generated_terms._has_keys:
+            comp = generated_terms._map(list)._to_dict()
+        elif generated_terms._has_root and isinstance(generated_terms.root, tuple):
+            comp = tuple([str(term) for term in group] for group in generated_terms)
+        else:
+            comp = [str(term) for term in generated_terms]
+        assert comp == terms
+
     def test_invalid_formula_separation(self):
         with pytest.raises(FormulaParsingError):
             PARSER.get_terms("a ~ b ~ c")
@@ -176,22 +233,6 @@ class TestFormulaParser:
     def test_invalid_part_separation(self):
         with pytest.raises(FormulaParsingError):
             PARSER.get_terms("(a | b)")
-
-    def test_invalid_use_of_zero(self):
-        with pytest.raises(
-            FormulaSyntaxError,
-            match=re.escape(
-                "Operator `*` has insuffient arguments and/or is misplaced."
-            ),
-        ):
-            PARSER.get_terms("a * 0")
-        with pytest.raises(
-            FormulaSyntaxError,
-            match=re.escape(
-                "Operator `:` has insuffient arguments and/or is misplaced."
-            ),
-        ):
-            PARSER.get_terms("a : 0")
 
     def test_invalid_power(self):
         with pytest.raises(
@@ -208,6 +249,13 @@ class TestFormulaParser:
 
     def test_empty_formula(self):
         assert PARSER_NO_INTERCEPT.get_terms("") == Structured([])
+
+    def test_unary_on_structured(self):
+        terms = PARSER_NO_INTERCEPT.get_terms("-[b ~ c]")
+        assert terms._map(list)._to_dict() == {
+            "root": [],
+            "deps": ({"lhs": ["b"], "rhs": ["c"]},),
+        }
 
     def test_long_formula(self):
         names = {f"x{i}" for i in range(1000)}
@@ -330,6 +378,25 @@ class TestDefaultOperatorResolver:
         assert resolved[1][1][0].arity == 2
         assert resolved[1][1][1].symbol == "-"
         assert resolved[1][1][1].arity == 1
+
+    @pytest.mark.parametrize(
+        "token,expected_symbols",
+        [
+            ("*--", ["*", "+"]),
+            ("*---", ["*", "-"]),
+            (":--", [":", "+"]),
+            (":---", [":", "-"]),
+            ("~--", ["~", "+"]),
+            ("~---", ["~", "-"]),
+            ("+-~", ["-", "~"]),
+            ("++~", ["+", "~"]),
+            ("+++-+~", ["-", "~"]),
+            ("++*---~++", ["+", "*", "-", "~", "+"]),
+        ],
+    )
+    def test_collapsing_operators(self, resolver, token, expected_symbols):
+        resolved = list(resolver.resolve(Token(token)))
+        assert [ops[0].symbol for _, ops in resolved] == expected_symbols
 
     def test_pickleable(self, resolver):
         o = BytesIO()

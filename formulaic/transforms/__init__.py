@@ -17,6 +17,7 @@ __all__ = [
     "cubic_spline",
     "cyclic_cubic_spline",
     "natural_cubic_spline",
+    "hashed",
     "identity",
     "C",
     "encode_contrasts",
@@ -36,7 +37,7 @@ TRANSFORMS = {
     "log10": numpy.log10,
     "log2": numpy.log2,
     "exp": numpy.exp,
-    "exp10": lambda x: numpy.power(x, 10),
+    "exp10": lambda x: numpy.power(10, x),
     "exp2": numpy.exp2,
     # Bespoke transforms
     "bs": basis_spline,
