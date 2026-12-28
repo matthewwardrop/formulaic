@@ -3,6 +3,7 @@ from __future__ import annotations
 import ast
 import functools
 import itertools
+import re
 from collections.abc import Iterable, Mapping, Sequence
 from numbers import Number
 from typing import (
@@ -512,7 +513,7 @@ class ConstraintOperatorResolver(OperatorResolver):  # pylint: disable=unnecessa
             Operator(
                 "+",
                 arity=1,
-                precedence=100,
+                precedence=250,
                 associativity="right",
                 fixity="prefix",
                 to_terms=lambda arg: arg,
@@ -520,7 +521,7 @@ class ConstraintOperatorResolver(OperatorResolver):  # pylint: disable=unnecessa
             Operator(
                 "-",
                 arity=1,
-                precedence=100,
+                precedence=250,
                 associativity="right",
                 fixity="prefix",
                 to_terms=lambda arg: negate_terms(arg),
@@ -540,3 +541,12 @@ class ConstraintOperatorResolver(OperatorResolver):  # pylint: disable=unnecessa
                 to_terms=lambda lhs, rhs: div_terms(lhs, rhs),
             ),
         ]
+
+    def _translate_symbol(self, symbol: str) -> str:
+        # Collapse consecutive "+" and "-" characters: if an odd number of "-"
+        # then "-", else "+".
+        return re.sub(
+            r"[+\-]{2,}",
+            lambda m: "-" if m.group(0).count("-") % 2 else "+",
+            symbol,
+        )
