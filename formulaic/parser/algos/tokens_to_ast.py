@@ -1,6 +1,5 @@
 from collections import namedtuple
 from collections.abc import Iterable
-from typing import Union
 
 from ..types import ASTNode, Operator, OperatorResolver, Token
 from ..utils import exc_for_missing_operator, exc_for_token
@@ -15,7 +14,7 @@ CONTEXT_CLOSERS = {
 
 def tokens_to_ast(
     tokens: Iterable[Token], operator_resolver: OperatorResolver
-) -> Union[None, Token, ASTNode]:
+) -> None | Token | ASTNode:
     """
     Convert a iterable of `Token` instances into an abstract syntax tree.
 
@@ -41,16 +40,16 @@ def tokens_to_ast(
     Returns:
         The generated abstract syntax tree as a nested `ASTNode` instance.
     """
-    output_queue: list[Union[Token, ASTNode]] = []
+    output_queue: list[Token | ASTNode] = []
     operator_stack: list[OrderedOperator] = []
     disabled_operators: set[Token] = set()
 
-    def stack_operator(operator: Union[Token, Operator], token: Token) -> None:
+    def stack_operator(operator: Token | Operator, token: Token) -> None:
         operator_stack.append(OrderedOperator(operator, token, len(output_queue)))
 
     def operate(
-        ordered_operator: OrderedOperator, output_queue: list[Union[Token, ASTNode]]
-    ) -> list[Union[Token, ASTNode]]:
+        ordered_operator: OrderedOperator, output_queue: list[Token | ASTNode]
+    ) -> list[Token | ASTNode]:
         operator, token, index = ordered_operator
 
         if operator.fixity is Operator.Fixity.INFIX:

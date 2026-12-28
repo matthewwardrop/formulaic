@@ -3,14 +3,11 @@ from __future__ import annotations
 import copy
 import itertools
 from collections import defaultdict
-from collections.abc import Generator, Iterable
+from collections.abc import Callable, Generator, Iterable
 from typing import (
     Any,
-    Callable,
     Generic,
-    Optional,
     TypeVar,
-    Union,
     cast,
 )
 
@@ -87,7 +84,7 @@ class Structured(Generic[_ItemType]):
         self,
         root: Any = MISSING,
         *,
-        _metadata: Optional[dict[str, Any]] = None,
+        _metadata: dict[str, Any] | None = None,
         **structure: Any,
     ):
         if any(key.startswith("_") for key in structure):
@@ -143,13 +140,11 @@ class Structured(Generic[_ItemType]):
 
     def _map(
         self,
-        func: Union[
-            Callable[[_ItemType], Any],
-            Callable[[_ItemType, tuple[Union[str, int], ...]], Any],
-        ],
+        func: Callable[[_ItemType], Any]
+        | Callable[[_ItemType, tuple[str | int, ...]], Any],
         recurse: bool = True,
-        as_type: Optional[type[Structured]] = None,
-        _context: tuple[Union[str, int], ...] = (),
+        as_type: type[Structured] | None = None,
+        _context: tuple[str | int, ...] = (),
     ) -> Structured[Any]:
         """
         Map a callable object onto all the structured objects, returning a
@@ -173,7 +168,7 @@ class Structured(Generic[_ItemType]):
             but with all objects transformed under `func`.
         """
 
-        def apply_func(obj: Any, context: tuple[Union[str, int], ...]) -> Any:
+        def apply_func(obj: Any, context: tuple[str | int, ...]) -> Any:
             if recurse and isinstance(obj, Structured):
                 return obj._map(func, recurse=True, as_type=as_type, _context=context)
             if isinstance(obj, tuple):
@@ -209,7 +204,7 @@ class Structured(Generic[_ItemType]):
             else:
                 yield value
 
-    def _to_dict(self, recurse: bool = True) -> dict[Optional[str], Any]:
+    def _to_dict(self, recurse: bool = True) -> dict[str | None, Any]:
         """
         Generate a dictionary representation of this structure.
 
@@ -238,7 +233,7 @@ class Structured(Generic[_ItemType]):
         recurse: bool = True,
         unwrap: bool = True,
         inplace: bool = False,
-    ) -> Union[_ItemType, _SelfType]:
+    ) -> _ItemType | _SelfType:
         """
         Simplify this `Structured` instance by:
             - returning the object stored at the root node if there is no other
@@ -280,10 +275,8 @@ class Structured(Generic[_ItemType]):
         if recurse:
 
             def simplify_obj(
-                obj: Union[_ItemType, tuple[_ItemType, ...], Structured[_ItemType]],
-            ) -> tuple[
-                Union[_ItemType, tuple[_ItemType, ...], Structured[_ItemType]], bool
-            ]:
+                obj: _ItemType | tuple[_ItemType, ...] | Structured[_ItemType],
+            ) -> tuple[_ItemType | tuple[_ItemType, ...] | Structured[_ItemType], bool]:
                 """
                 Return the simplified object, and a flag indicating whether the
                 object was modified.
@@ -295,9 +288,7 @@ class Structured(Generic[_ItemType]):
                     simplified = tuple(simplify_obj(o) for o in obj)
                     return (
                         cast(
-                            Union[
-                                _ItemType, tuple[_ItemType, ...], Structured[_ItemType]
-                            ],
+                            _ItemType | tuple[_ItemType, ...] | Structured[_ItemType],
                             tuple(s[0] for s in simplified),
                         ),
                         any(s[1] for s in simplified),
@@ -344,9 +335,9 @@ class Structured(Generic[_ItemType]):
     def _merge(
         cls,
         *objects: Any,
-        merger: Optional[Callable] = None,
+        merger: Callable | None = None,
         _context: tuple[str, ...] = (),
-    ) -> Union[_ItemType, Structured[_ItemType], tuple]:
+    ) -> _ItemType | Structured[_ItemType] | tuple:
         """
         Merge arbitrarily many objects into a single `Structured` instance.
 
@@ -423,7 +414,7 @@ class Structured(Generic[_ItemType]):
         )
 
     @staticmethod
-    def __merger_default(*items: Any) -> Union[list, set, dict]:
+    def __merger_default(*items: Any) -> list | set | dict:
         if all(isinstance(item, list) for item in items):
             return list(itertools.chain(*items))
         if all(isinstance(item, set) for item in items):
@@ -454,7 +445,7 @@ class Structured(Generic[_ItemType]):
             return
         self._structure[attr] = self.__prepare_item(attr, value)
 
-    def __lookup_path(self, path: tuple[Union[str, int], ...]) -> Any:
+    def __lookup_path(self, path: tuple[str | int, ...]) -> Any:
         obj = self
         idx = 0
 

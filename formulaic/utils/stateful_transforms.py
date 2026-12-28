@@ -1,11 +1,10 @@
 import ast
 import functools
 import inspect
-from collections.abc import Iterable, Mapping, MutableMapping
+from collections.abc import Callable, Iterable, Mapping, MutableMapping
 from typing import (
     TYPE_CHECKING,
     Any,
-    Callable,
     Optional,
     cast,
 )
@@ -19,9 +18,9 @@ if TYPE_CHECKING:
 
 
 def stateful_transform(
-    func: Optional[Callable] = None,
+    func: Callable | None = None,
     *,
-    get_required_variables: Optional[Callable[..., Iterable[Variable]]] = None,
+    get_required_variables: Callable[..., Iterable[Variable]] | None = None,
 ) -> Callable:
     """
     Transform a callable object into a stateful transform.
@@ -109,11 +108,11 @@ def stateful_transform(
 
 def stateful_eval(
     expr: str,
-    env: Optional[Mapping],
-    metadata: Optional[Mapping],
-    state: Optional[MutableMapping],
+    env: Mapping | None,
+    metadata: Mapping | None,
+    state: MutableMapping | None,
     spec: Optional["ModelSpec"],
-    variables: Optional[set[Variable]] = None,
+    variables: set[Variable] | None = None,
 ) -> Any:
     """
     Evaluate an expression in a nominated environment and with a nominated state.

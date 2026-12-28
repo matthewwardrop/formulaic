@@ -5,7 +5,7 @@ import ast
 from collections import deque
 from collections.abc import Iterable, Mapping
 from enum import Enum
-from typing import Optional, Union, cast
+from typing import cast
 
 from formulaic.utils.code import format_expr, sanitize_variable_names
 from formulaic.utils.layered_mapping import LayeredMapping
@@ -17,14 +17,14 @@ class Variable(str):
         CALLABLE = "callable"
 
     roles: set[Role]
-    source: Optional[str]
+    source: str | None
 
     def __new__(
         cls,
         name: str,
         *,
-        roles: Optional[Iterable[str]] = None,
-        source: Optional[str] = None,
+        roles: Iterable[str] | None = None,
+        source: str | None = None,
     ) -> Variable:
         s = str.__new__(cls, str(name))
         s.roles = {cls.Role(role) for role in (roles or ())}
@@ -62,8 +62,8 @@ class Variable(str):
 
 
 def get_required_variables(
-    expr: Union[str, ast.AST],
-    context: Optional[Mapping] = None,
+    expr: str | ast.AST,
+    context: Mapping | None = None,
 ) -> set[Variable]:
     """
     Extract the variables that are required to evaluate the nominated Python
@@ -86,9 +86,9 @@ def get_required_variables(
 
 
 def get_expression_variables(
-    expr: Union[str, ast.AST],
-    context: Optional[Mapping] = None,
-    aliases: Optional[Mapping] = None,
+    expr: str | ast.AST,
+    context: Mapping | None = None,
+    aliases: Mapping | None = None,
 ) -> set[Variable]:
     """
     Extract the variables that are used in the nominated Python expression.

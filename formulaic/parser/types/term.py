@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable, Mapping
-from typing import TYPE_CHECKING, Any, Optional
+from typing import TYPE_CHECKING, Any
 
 from .ordered_set import OrderedSet
 
@@ -25,7 +25,7 @@ class Term:
 
     FACTOR_MATCHER = re.compile(r"(?:^|(?<=:))(`?)(?P<factor>[^`]+?)\1(?=:|$)")
 
-    def __init__(self, factors: Iterable[Factor], origin: Optional[Term] = None):
+    def __init__(self, factors: Iterable[Factor], origin: Term | None = None):
         self.factors = tuple(dict.fromkeys(factors))
         self.origin = origin
         self._factor_key = tuple(factor.expr for factor in sorted(self.factors))
@@ -68,9 +68,7 @@ class Term:
             return False
         return NotImplemented
 
-    def to_terms(
-        self, *, context: Optional[Mapping[str, Any]] = None
-    ) -> OrderedSet[Term]:
+    def to_terms(self, *, context: Mapping[str, Any] | None = None) -> OrderedSet[Term]:
         """
         Convert this `Term` instance into set of `Term`s.
         """

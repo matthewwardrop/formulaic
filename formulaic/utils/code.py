@@ -2,7 +2,6 @@ import ast
 import keyword
 import re
 from collections.abc import Container, MutableMapping
-from typing import Union
 
 import numpy
 
@@ -11,7 +10,7 @@ from .iterators import peekable_iter
 # Expression formatting
 
 
-def format_expr(expr: Union[str, ast.AST]) -> str:
+def format_expr(expr: str | ast.AST) -> str:
     code = ast.parse(expr, mode="eval") if isinstance(expr, str) else expr
     return ast.unparse(code).replace("\n", " ")
 

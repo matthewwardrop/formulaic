@@ -1,5 +1,5 @@
 from collections.abc import Mapping
-from typing import Any, Optional
+from typing import Any
 
 from formulaic.utils.stateful_transforms import stateful_transform
 from formulaic.utils.variables import Variable
@@ -21,7 +21,7 @@ def standardize(
     center: bool = True,
     rescale: bool = True,
     ddof: int = 0,
-    _state: Optional[dict[str, Any]] = None,
+    _state: dict[str, Any] | None = None,
 ) -> Any:
     return scale(x, center=center, scale=rescale, ddof=ddof, _state=_state)
 
@@ -35,7 +35,7 @@ def Treatment(reference: Any = UNSET) -> TreatmentContrasts:
         Variable(variable, roles={Variable.Role.VALUE}),
     )
 )
-def Q(variable: str, _context: Optional[Mapping[str, Any]] = None) -> Any:
+def Q(variable: str, _context: Mapping[str, Any] | None = None) -> Any:
     return _context.data[variable]  # type: ignore
 
 

@@ -1,6 +1,5 @@
 import re
 from collections.abc import Iterable, Sequence
-from typing import Optional, Union
 
 from formulaic.errors import FormulaSyntaxError
 
@@ -11,7 +10,7 @@ from .types.token import Token
 
 
 def exc_for_token(
-    token: Union[Token, ASTNode],
+    token: Token | ASTNode,
     message: str,
     errcls: type[Exception] = FormulaSyntaxError,
 ) -> Exception:
@@ -32,10 +31,10 @@ def exc_for_token(
 
 
 def exc_for_missing_operator(
-    lhs: Union[Token, ASTNode],
-    rhs: Union[Token, ASTNode],
+    lhs: Token | ASTNode,
+    rhs: Token | ASTNode,
     errcls: type[Exception] = FormulaSyntaxError,
-    extra: Optional[str] = None,
+    extra: str | None = None,
 ) -> Exception:
     """
     Return an exception ready to be raised about a missing operator token
@@ -57,7 +56,7 @@ def exc_for_missing_operator(
     )
 
 
-def __get_token_for_ast(ast: Union[Token, ASTNode]) -> Token:  # pragma: no cover
+def __get_token_for_ast(ast: Token | ASTNode) -> Token:  # pragma: no cover
     """
     Ensure that incoming `ast` is a `Token`, or else generate one for debugging
     purposes (note that this token will not be valid `Token` for use other than
@@ -84,7 +83,7 @@ def __get_token_for_ast(ast: Union[Token, ASTNode]) -> Token:  # pragma: no cove
 
 
 def __get_tokens_for_gap(
-    lhs: Union[Token, ASTNode], rhs: Union[Token, ASTNode]
+    lhs: Token | ASTNode, rhs: Token | ASTNode
 ) -> tuple[Token, Token, Token]:
     """
     Ensure that incoming `lhs` and `rhs` objects are `Token`s, or else generate
@@ -132,9 +131,9 @@ def __get_tokens_for_gap(
 def replace_tokens(
     tokens: Iterable[Token],
     token_to_replace: str,
-    replacement: Union[Token, Sequence[Token]],
+    replacement: Token | Sequence[Token],
     *,
-    kind: Optional[Token.Kind] = None,
+    kind: Token.Kind | None = None,
 ) -> Iterable[Token]:
     """
     Replace any token in the `tokens` sequence with one or more replacement
@@ -162,12 +161,12 @@ def replace_tokens(
 
 def insert_tokens_after(
     tokens: Iterable[Token],
-    pattern: Union[str, re.Pattern],
+    pattern: str | re.Pattern,
     tokens_to_add: Sequence[Token],
     *,
-    kind: Optional[Token.Kind] = None,
-    join_operator: Optional[str] = None,
-    no_join_for_operators: Union[bool, set[str]] = True,
+    kind: Token.Kind | None = None,
+    join_operator: str | None = None,
+    no_join_for_operators: bool | set[str] = True,
 ) -> Iterable[Token]:
     """
     Insert additional tokens into a sequence of tokens after (within token)
@@ -233,7 +232,7 @@ def insert_tokens_after(
 
 
 def merge_operator_tokens(
-    tokens: Iterable[Token], symbols: Optional[set[str]] = None
+    tokens: Iterable[Token], symbols: set[str] | None = None
 ) -> Iterable[Token]:
     """
     Merge operator tokens within a sequence of tokens.
