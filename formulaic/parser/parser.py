@@ -463,7 +463,7 @@ class DefaultOperatorResolver(OperatorResolver):
             Operator(
                 "+",
                 arity=1,
-                precedence=100,
+                precedence=400,
                 associativity="right",
                 fixity="prefix",
                 to_terms=lambda terms: terms,
@@ -471,7 +471,7 @@ class DefaultOperatorResolver(OperatorResolver):
             Operator(
                 "-",
                 arity=1,
-                precedence=100,
+                precedence=400,
                 associativity="right",
                 fixity="prefix",
                 to_terms=lambda terms: OrderedSet(),

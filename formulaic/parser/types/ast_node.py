@@ -63,6 +63,14 @@ class ASTNode(Generic[ItemType]):
                 )
                 if node.operator.structural or not node_args:
                     results[node] = node.operator.to_terms(*node_args, context=context)
+                elif len(node_args) == 1:
+                    arg = node_args[0]
+                    if isinstance(arg, Structured) and arg._has_root:
+                        results[node] = arg._update(
+                            root=node.operator.to_terms(arg.root, context=context)
+                        )
+                    else:
+                        results[node] = node.operator.to_terms(arg, context=context)
                 else:
                     results[node] = Structured._merge(
                         *node_args,

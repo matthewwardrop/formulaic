@@ -33,6 +33,9 @@ unless otherwise indicated.
 | `**` | 2 | Includes all n-th order interactions of the terms in the left operand, where n is the (integral) value of the right operand, e.g. `(a+b+c)**2` is equivalent to `a + b + c + a:b + a:c + b:c`. | ✓ | ✓ | ✓ |
 | `^` | 2 | Alias for `**`. | ✓ | ✗[^3] | ✓ |
 |-----|
+| `+` | 1 | Returns the current term unmodified (not very useful). | ✓ | ✓[^10] | ✓ |
+| `-` | 1 | Negates a term (only implemented for 0, in which case it is replaced with `1`). | ✓ | ✓[^10] | ✓ |
+|-----|
 | `:` | 2 | Adds a new term that corresponds to the interaction of its operands (i.e. their elementwise product). | ✓[^4] | ✓ | ✓ |
 |-----|
 | `*` | 2 | Includes terms for each of the additive and interactive effects of the left and right operands, e.g. `a * b` is equivalent to `a + b + a:b`. | ✓ | ✓ | ✓ |
@@ -41,8 +44,6 @@ unless otherwise indicated.
 |-----|
 | `+` | 2 | Adds a new term to the set of features. | ✓ | ✓ | ✓ |
 | `-` | 2 | Removes a term from the set of features (if present). | ✓ | ✓ | ✓ |
-| `+` | 1 | Returns the current term unmodified (not very useful). | ✓ | ✓ | ✓ |
-| `-` | 1 | Negates a term (only implemented for 0, in which case it is replaced with `1`). | ✓ | ✓ | ✓ |
 |-----|
 | `\|` | 2 | Splits a formula into multiple parts, allowing the simultaneous generation of multiple model matrices. When on the right-hand-side of the `~` operator, all parts will attract an additional intercept term by default. | ✓ | ✗ | ✓[^6] |
 |-----|
@@ -128,3 +129,4 @@ and conventions of which you should be aware.
 [^7]: Patsy uses the `rescale` keyword rather than `scale`, but provides the same functionality.
 [^8]: For increased compatibility with patsy, we use patsy's signature for `standardize`.
 [^9]: Requires additional context to be passed in when directly using the `Formula` constructor. e.g. `Formula("y ~ .", _context={"__formulaic_variables_available__": ["x", "y", "z"]})`; or you can use `model_matrix`, `ModelSpec.get_model_matrix()`, or `FormulaMaterializer.get_model_matrix()` without further specification.
+[^10]: In Patsy, unary `+` and `-` have the same precedence as binary `+` and `-` (below `*`, `/`, and `:`). Formulaic follows R's precedence, placing unary `+` and `-` between `:` and `**`/`^`.

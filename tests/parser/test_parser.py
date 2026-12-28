@@ -139,8 +139,20 @@ FORMULA_TO_TERMS = {
     "a : -x": ["1"],
     "a * b + c": ["1", "a", "b", "a:b", "c"],
     "a * b - c": ["1", "a", "b", "a:b"],
+    "a * -b * c": ["1", "a", "c", "a:c"],
+    "a * 0 * c": ["1", "a", "c", "a:c"],
+    "a / +b * c": ["1", "a", "a:b", "c", "a:c", "a:b:c"],
+    "x / -2 * b": ["1", "x", "b", "x:b"],
     "a * 0": ["1", "a"],
     "a : 0": ["1"],
+    "a * -[b ~ c]": {
+        "root": ["1", "a"],
+        "deps": ({"lhs": ["b"], "rhs": ["1", "c"]},),
+    },
+    "-c : [a ~ b]": {
+        "root": ["1"],
+        "deps": ({"lhs": ["a"], "rhs": ["1", "b"]},),
+    },
     # Quoting
     "`a|b~c*d`": ["1", "a|b~c*d"],
     "{a | b | c}": ["1", "a | b | c"],
@@ -231,6 +243,13 @@ class TestFormulaParser:
 
     def test_empty_formula(self):
         assert PARSER_NO_INTERCEPT.get_terms("") == Structured([])
+
+    def test_unary_on_structured(self):
+        terms = PARSER_NO_INTERCEPT.get_terms("-[b ~ c]")
+        assert terms._map(list)._to_dict() == {
+            "root": [],
+            "deps": ({"lhs": ["b"], "rhs": ["c"]},),
+        }
 
     def test_long_formula(self):
         names = {f"x{i}" for i in range(1000)}
