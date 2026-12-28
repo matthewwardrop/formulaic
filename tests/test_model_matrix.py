@@ -15,6 +15,11 @@ from formulaic import (
 )
 
 
+def test_model_matrix_scientific_notation_scaling():
+    matrix = model_matrix("0 + 2.5e-3:x", pandas.DataFrame({"x": [2, 4]}))
+    numpy.testing.assert_allclose(matrix["x"], [0.005, 0.01])
+
+
 def test_model_matrix_copy():
     matrix = numpy.array([[1, 2, 3], [4, 5, 6]])
     spec = ModelSpec(formula="x")
