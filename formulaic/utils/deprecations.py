@@ -1,14 +1,14 @@
 import functools
 import warnings
-from typing import Callable, Optional
+from collections.abc import Callable
 
 
 def deprecated(
-    func: Optional[Callable] = None,
+    func: Callable | None = None,
     *,
-    message: Optional[str] = None,
-    as_of: Optional[tuple[int, ...]] = None,
-    removed_in: Optional[tuple[int, ...]] = None,
+    message: str | None = None,
+    as_of: tuple[int, ...] | None = None,
+    removed_in: tuple[int, ...] | None = None,
 ) -> Callable:
     if func is None:
         return functools.partial(

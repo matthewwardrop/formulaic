@@ -9,7 +9,6 @@ from dataclasses import dataclass, field
 from enum import Flag, auto
 from typing import (
     Any,
-    Union,
     cast,
 )
 
@@ -76,7 +75,7 @@ class DefaultFormulaParser(FormulaParser):
 
         @classmethod
         def from_spec(
-            cls, flags: Union[DefaultFormulaParser.FeatureFlags, set[str]]
+            cls, flags: DefaultFormulaParser.FeatureFlags | set[str]
         ) -> DefaultFormulaParser.FeatureFlags:
             if isinstance(flags, DefaultFormulaParser.FeatureFlags):
                 return flags
@@ -208,7 +207,7 @@ class DefaultFormulaParser(FormulaParser):
         return tokens
 
     def get_terms_from_ast(
-        self, ast: Union[None, Token, ASTNode], *, context: MutableMapping[str, Any]
+        self, ast: None | Token | ASTNode, *, context: MutableMapping[str, Any]
     ) -> Structured[OrderedSet[Term]]:
         """
         Assemble the `Term` instances for a formula string. Depending on the

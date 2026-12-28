@@ -375,9 +375,7 @@ class TestDefaultOperatorResolver:
             ("++*---~++", ["+", "*", "-", "~", "+"]),
         ],
     )
-    def test_collapsing_operators(
-        self, resolver, token, expected_symbols
-    ):
+    def test_collapsing_operators(self, resolver, token, expected_symbols):
         resolved = list(resolver.resolve(Token(token)))
         assert [ops[0].symbol for _, ops in resolved] == expected_symbols
 

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from typing import Any, Optional
+from typing import Any
 
 from formulaic.parser.types import Factor
 from formulaic.utils.variables import Variable
@@ -27,7 +27,7 @@ class EvaluatedFactor:
 
     factor: Factor
     values: FactorValues[Any]
-    variables: Optional[set[Variable]] = None
+    variables: set[Variable] | None = None
 
     @property
     def expr(self) -> str:

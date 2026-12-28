@@ -1,6 +1,6 @@
-from collections.abc import Hashable
+from collections.abc import Callable, Hashable
 from functools import singledispatch, wraps
-from typing import Any, Callable, Union
+from typing import Any
 
 import numpy
 import pandas
@@ -41,7 +41,7 @@ def _(data: pandas.DataFrame) -> dict[Hashable, pandas.Series]:
 
 @as_columns.register
 @propagate_metadata
-def _(data: numpy.ndarray) -> Union[numpy.ndarray, dict[Hashable, numpy.ndarray]]:
+def _(data: numpy.ndarray) -> numpy.ndarray | dict[Hashable, numpy.ndarray]:
     if len(data.shape) == 1:
         return data
     if len(data.shape) > 2:

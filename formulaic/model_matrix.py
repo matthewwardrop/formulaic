@@ -1,12 +1,11 @@
 from __future__ import annotations
 
 import copy
+from collections.abc import Callable
 from typing import (
     TYPE_CHECKING,
     Any,
-    Callable,
     Generic,
-    Optional,
     SupportsIndex,
     TypeVar,
     cast,
@@ -33,12 +32,12 @@ class ModelMatrix(Generic[MatrixType], wrapt.ObjectProxy):
     the wrapped object are directly accessible as if the object were unwrapped.
     """
 
-    def __init__(self, matrix: Any, spec: Optional[ModelSpec] = None):
+    def __init__(self, matrix: Any, spec: ModelSpec | None = None):
         wrapt.ObjectProxy.__init__(self, matrix)
         self._self_model_spec = spec
 
     @property
-    def model_spec(self) -> Optional[ModelSpec]:
+    def model_spec(self) -> ModelSpec | None:
         """
         The `ModelSpec` instance associated with the creation of this
         `ModelMatrix` instance.
@@ -68,9 +67,7 @@ class ModelMatrix(Generic[MatrixType], wrapt.ObjectProxy):
 
     def __reduce_ex__(
         self, protocol: SupportsIndex
-    ) -> tuple[
-        Callable[[Any, ModelSpec], ModelMatrix], tuple[Any, Optional[ModelSpec]]
-    ]:
+    ) -> tuple[Callable[[Any, ModelSpec], ModelMatrix], tuple[Any, ModelSpec | None]]:
         return ModelMatrix, (self.__wrapped__, self._self_model_spec)
 
 

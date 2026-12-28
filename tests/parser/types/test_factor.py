@@ -50,6 +50,9 @@ class TestFactor:
         assert len(term.factors) == 1
         assert next(iter(term.factors)) == Factor("a")
 
+    def test_required_variables(self):
+        assert Factor("invalid (", eval_method="python").required_variables == set()
+
     def test_repr(self):
         assert repr(Factor("a")) == "a"
         assert repr(Factor("a:b")) == "`a:b`"

@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 import inspect
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from enum import Enum
-from typing import Any, Callable, Optional, Union
+from typing import Any
 
 from .token import Token
 
@@ -58,12 +58,10 @@ class Operator:
         *,
         arity: int,
         precedence: float,
-        associativity: Union[None, str, Associativity] = Associativity.NONE,
-        fixity: Union[str, Fixity] = Fixity.INFIX,
-        to_terms: Optional[Callable[..., Any]] = None,
-        accepts_context: Optional[
-            Callable[[list[Union[Token, Operator]]], bool]
-        ] = None,
+        associativity: None | str | Associativity = Associativity.NONE,
+        fixity: str | Fixity = Fixity.INFIX,
+        to_terms: Callable[..., Any] | None = None,
+        accepts_context: Callable[[list[Token | Operator]], bool] | None = None,
         structural: bool = False,
         disabled: bool = False,
     ):
@@ -82,7 +80,7 @@ class Operator:
         return self._associativity
 
     @associativity.setter
-    def associativity(self, associativity: Union[str, Operator.Associativity]) -> None:
+    def associativity(self, associativity: str | Operator.Associativity) -> None:
         self._associativity = Operator.Associativity(associativity or "none")
 
     @property
@@ -90,17 +88,17 @@ class Operator:
         return self._fixity
 
     @fixity.setter
-    def fixity(self, fixity: Union[str, Operator.Fixity]) -> None:
+    def fixity(self, fixity: str | Operator.Fixity) -> None:
         self._fixity = Operator.Fixity(fixity)
 
-    def to_terms(self, *args: Any, context: Optional[Mapping[str, Any]] = None) -> Any:
+    def to_terms(self, *args: Any, context: Mapping[str, Any] | None = None) -> Any:
         if self._to_terms is None:
             raise RuntimeError(f"`to_terms` is not implemented for '{self.symbol}'.")
         if inspect.signature(self._to_terms).parameters.get("context"):
             return self._to_terms(*args, context=context or {})
         return self._to_terms(*args)
 
-    def accepts_context(self, context: list[Union[Token, Operator]]) -> bool:
+    def accepts_context(self, context: list[Token | Operator]) -> bool:
         if self._accepts_context:
             # We only need to pass on tokens and operators with precedence less
             # than or equal to ourselves, since all other operators will be

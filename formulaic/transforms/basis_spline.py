@@ -1,7 +1,7 @@
 from collections import defaultdict
 from collections.abc import Iterable
 from enum import Enum
-from typing import Optional, Union, cast
+from typing import cast
 
 import numpy
 import pandas
@@ -25,14 +25,14 @@ class SplineExtrapolation(Enum):
 
 @stateful_transform
 def basis_spline(  # pylint: disable=dangerous-default-value  # always replaced by stateful-transform
-    x: Union[pandas.Series, numpy.ndarray],
-    df: Optional[int] = None,
-    knots: Optional[Iterable[float]] = None,
+    x: pandas.Series | numpy.ndarray,
+    df: int | None = None,
+    knots: Iterable[float] | None = None,
     degree: int = 3,
     include_intercept: bool = False,
-    lower_bound: Optional[float] = None,
-    upper_bound: Optional[float] = None,
-    extrapolation: Union[str, SplineExtrapolation] = "raise",
+    lower_bound: float | None = None,
+    upper_bound: float | None = None,
+    extrapolation: str | SplineExtrapolation = "raise",
     _state: dict = {},
 ) -> FactorValues[dict]:
     """

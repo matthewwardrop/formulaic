@@ -6,9 +6,7 @@ from collections.abc import Iterable, Mapping
 from typing import (
     Any,
     Generic,
-    Optional,
     TypeVar,
-    Union,
 )
 
 from formulaic.utils.structured import Structured
@@ -39,8 +37,8 @@ class ASTNode(Generic[ItemType]):
         self.args = args
 
     def to_terms(
-        self, *, context: Optional[Mapping[str, Any]] = None
-    ) -> Union[OrderedSet[Term], Structured[OrderedSet[Term]], tuple]:
+        self, *, context: Mapping[str, Any] | None = None
+    ) -> OrderedSet[Term] | Structured[OrderedSet[Term]] | tuple:
         """
         Evaluate this AST node and return the resulting set of `Term` instances.
 

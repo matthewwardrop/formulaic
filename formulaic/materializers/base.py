@@ -11,8 +11,6 @@ from collections.abc import Generator, Hashable, Iterable, Mapping, Sequence
 from typing import (
     TYPE_CHECKING,
     Any,
-    Optional,
-    Union,
     cast,
 )
 
@@ -66,7 +64,7 @@ class FormulaMaterializerMeta(InterfaceMeta):
                     )
 
     def for_materializer(
-        cls, materializer: Union[str, FormulaMaterializer, type[FormulaMaterializer]]
+        cls, materializer: str | FormulaMaterializer | type[FormulaMaterializer]
     ) -> type[FormulaMaterializer]:
         if isinstance(materializer, str):
             if materializer not in cls.REGISTERED_NAMES:
@@ -128,7 +126,7 @@ class FormulaMaterializerMeta(InterfaceMeta):
 
 
 class FormulaMaterializer(metaclass=FormulaMaterializerMeta):
-    REGISTER_NAME: Optional[str] = None
+    REGISTER_NAME: str | None = None
     REGISTER_INPUTS: Sequence[str] = ()
     REGISTER_OUTPUTS: Sequence[Hashable] = ()
     REGISTER_PRECEDENCE: float = 100
@@ -153,7 +151,7 @@ class FormulaMaterializer(metaclass=FormulaMaterializerMeta):
 
     @inherit_docs(method="_init")
     def __init__(
-        self, data: Any, context: Optional[Mapping[str, Any]] = None, **params: Any
+        self, data: Any, context: Mapping[str, Any] | None = None, **params: Any
     ):
         self.data = data
         self.context = context or {}
@@ -167,7 +165,7 @@ class FormulaMaterializer(metaclass=FormulaMaterializerMeta):
         )
 
         self.factor_cache: dict[str, EvaluatedFactor] = {}
-        self.encoded_cache: dict[Union[str, tuple[str, bool]], Any] = {}
+        self.encoded_cache: dict[str | tuple[str, bool], Any] = {}
 
     def _init(self) -> None:
         pass  # pragma: no cover
@@ -182,14 +180,14 @@ class FormulaMaterializer(metaclass=FormulaMaterializerMeta):
 
     def get_model_matrix(
         self,
-        spec: Union[FormulaSpec, ModelMatrix, ModelMatrices, ModelSpec, ModelSpecs],
-        drop_rows: Optional[set[int]] = None,
+        spec: FormulaSpec | ModelMatrix | ModelMatrices | ModelSpec | ModelSpecs,
+        drop_rows: set[int] | None = None,
         **spec_overrides: Any,
-    ) -> Union[ModelMatrix, ModelMatrices]:
+    ) -> ModelMatrix | ModelMatrices:
         from formulaic import ModelSpec
 
         # Prepare ModelSpec(s)
-        prepared_spec: Union[ModelSpec, ModelSpecs] = ModelSpec.from_spec(
+        prepared_spec: ModelSpec | ModelSpecs = ModelSpec.from_spec(
             spec, context=self.layered_context, **spec_overrides
         )
         should_simplify = isinstance(prepared_spec, ModelSpec)
@@ -230,7 +228,7 @@ class FormulaMaterializer(metaclass=FormulaMaterializerMeta):
         )
 
         if should_simplify:
-            return cast(Union[ModelMatrix, ModelMatrices], model_matrices._simplify())
+            return cast(ModelMatrix | ModelMatrices, model_matrices._simplify())
         return model_matrices
 
     def _build_model_matrix(
@@ -316,7 +314,7 @@ class FormulaMaterializer(metaclass=FormulaMaterializerMeta):
 
     # Methods related to input preparation
 
-    def _prepare_model_specs(self, spec: Union[ModelSpec, ModelSpecs]) -> ModelSpecs:
+    def _prepare_model_specs(self, spec: ModelSpec | ModelSpecs) -> ModelSpecs:
         from formulaic.model_spec import ModelSpecs
 
         if not isinstance(spec, ModelSpecs):
@@ -479,7 +477,7 @@ class FormulaMaterializer(metaclass=FormulaMaterializerMeta):
             The scoped terms for the nominated `evaled_factors`.
         """
         scale = 1
-        factors: list[tuple[Union[ScopedFactor, int], ...]] = []
+        factors: list[tuple[ScopedFactor | int, ...]] = []
         for factor in evaled_factors:
             if factor.metadata.kind is Factor.Kind.CONSTANT:
                 scale *= factor.values  # type: ignore[operator]
@@ -783,7 +781,7 @@ class FormulaMaterializer(metaclass=FormulaMaterializerMeta):
 
                 # Only encode once for encodings where we can just drop a field
                 # later on below.
-                cache_key: Union[str, tuple[str, bool]] = (
+                cache_key: str | tuple[str, bool] = (
                     factor.expr
                     if isinstance(encoded, dict) and factor.metadata.drop_field
                     else (factor.expr, reduced_rank)
@@ -817,7 +815,7 @@ class FormulaMaterializer(metaclass=FormulaMaterializerMeta):
 
     def _extract_columns_for_encoding(
         self, factor: EvaluatedFactor
-    ) -> Union[Any, dict[str, Any]]:
+    ) -> Any | dict[str, Any]:
         """
         If incoming factor has values that need to be unpacked into columns
         (e.g. a two-dimensions numpy array), do that expansion here. Otherwise,

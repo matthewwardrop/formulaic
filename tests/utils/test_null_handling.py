@@ -35,15 +35,16 @@ def test_find_nulls():
     assert find_nulls(numpy.array([["a", None], ["b", "c"]], dtype=object)) == {0}
     assert find_nulls(numpy.array(numpy.datetime64("2020-01-01", "D"))) == set()
     assert find_nulls(
-        numpy.array(
-            [numpy.datetime64("NaT", "D"), numpy.datetime64("2020-01-01", "D")]
-        )
+        numpy.array([numpy.datetime64("NaT", "D"), numpy.datetime64("2020-01-01", "D")])
     ) == {0}
     assert find_nulls(
         numpy.array(
             [
                 [numpy.datetime64("2020-01-01", "D"), numpy.datetime64("NaT", "D")],
-                [numpy.datetime64("2020-01-02", "D"), numpy.datetime64("2020-01-03", "D")],
+                [
+                    numpy.datetime64("2020-01-02", "D"),
+                    numpy.datetime64("2020-01-03", "D"),
+                ],
             ]
         )
     ) == {0}

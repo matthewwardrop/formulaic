@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from hashlib import md5
 from numbers import Number
-from typing import TYPE_CHECKING, Any, Callable, Optional, Union
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -23,9 +23,7 @@ def md5_to_int(s: str) -> int:  # pragma: no cover; branched code
 def hashed(
     data: Any,
     levels: int,
-    contrasts: Optional[
-        Union[Contrasts, dict[str, Iterable[Number]], np.ndarray]
-    ] = None,
+    contrasts: Contrasts | dict[str, Iterable[Number]] | np.ndarray | None = None,
     *,
     hash_func: Callable[[str], int] = md5_to_int,
     spans_intercept: bool = False,

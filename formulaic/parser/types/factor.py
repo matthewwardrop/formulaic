@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from enum import Enum
-from typing import TYPE_CHECKING, Any, Optional, Union
+from typing import TYPE_CHECKING, Any
 
 from formulaic.utils.variables import Variable, get_required_variables
 
@@ -52,10 +52,10 @@ class Factor:
         self,
         expr: str = "",
         *,
-        eval_method: Optional[Union[str, EvalMethod]] = None,
-        kind: Optional[Union[str, Kind]] = None,
-        metadata: Optional[dict] = None,
-        token: Optional[Token] = None,
+        eval_method: str | EvalMethod | None = None,
+        kind: str | Kind | None = None,
+        metadata: dict | None = None,
+        token: Token | None = None,
     ):
         self.expr = expr
         self.eval_method = eval_method  # type: ignore
@@ -68,7 +68,7 @@ class Factor:
         return self._eval_method
 
     @eval_method.setter
-    def eval_method(self, eval_method: Union[str, EvalMethod]) -> None:
+    def eval_method(self, eval_method: str | EvalMethod) -> None:
         self._eval_method = Factor.EvalMethod(eval_method or "lookup")
 
     @property
@@ -76,7 +76,7 @@ class Factor:
         return self._kind
 
     @kind.setter
-    def kind(self, kind: Union[str, Factor.Kind]) -> None:
+    def kind(self, kind: str | Factor.Kind) -> None:
         self._kind = Factor.Kind(kind or "unknown")
 
     def __eq__(self, other: Any) -> bool:
@@ -94,9 +94,7 @@ class Factor:
             return self.expr < other.expr
         return NotImplemented
 
-    def to_terms(
-        self, *, context: Optional[Mapping[str, Any]] = None
-    ) -> OrderedSet[Term]:
+    def to_terms(self, *, context: Mapping[str, Any] | None = None) -> OrderedSet[Term]:
         """
         Convert this `Factor` instance into a `Term` instance, and expose it as
         a single-element ordered set.

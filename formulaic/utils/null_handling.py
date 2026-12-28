@@ -1,6 +1,6 @@
 from collections.abc import Sequence
 from functools import singledispatch
-from typing import Any, Union
+from typing import Any
 
 import narwhals
 import narwhals.stable.v1 as nw
@@ -45,7 +45,7 @@ def _(values: float) -> set[int]:
     return _drop_nulls_scalar(values)
 
 
-def _drop_nulls_scalar(values: Union[int, float]) -> set[int]:
+def _drop_nulls_scalar(values: int | float) -> set[int]:
     if isinstance(values, FactorValues):
         values = values.__wrapped__
     if numpy.isnan(values):
