@@ -4,7 +4,7 @@ import ast
 import functools
 import itertools
 import re
-from collections.abc import Generator, Iterable, Mapping, MutableMapping
+from collections.abc import Iterable, Mapping, MutableMapping
 from dataclasses import dataclass, field
 from enum import Flag, auto
 from typing import (
@@ -530,31 +530,11 @@ class DefaultOperatorResolver(OperatorResolver):
             ),
         ]
 
-    def resolve(
-        self,
-        token: Token,
-    ) -> Generator[tuple[Token, Iterable[Operator]], None, None]:
-        if token.token in self.operator_table:
-            yield from super().resolve(token)
-            return
-
-        symbol = token.token
-
-        # Keep track the number of "+" and "-" characters; if an odd number "-"
-        # than "-", else "+"
-        while True:
-            m = re.search(r"[+\-]{2,}", symbol)
-            if not m:
-                break
-            symbol = (
-                symbol[: m.start(0)]
-                + ("-" if len(m.group(0).replace("+", "")) % 2 else "+")
-                + symbol[m.end(0) :]
-            )
-
-        if symbol in self.operator_table:
-            yield self._resolve(token, symbol)
-            return
-
-        for sym in symbol:
-            yield self._resolve(token, sym)
+    def _translate_symbol(self, symbol: str) -> str:
+        # Collapse consecutive "+" and "-" characters: if an odd number of "-"
+        # then "-", else "+".
+        return re.sub(
+            r"[+\-]{2,}",
+            lambda m: "-" if m.group(0).count("-") % 2 else "+",
+            symbol,
+        )

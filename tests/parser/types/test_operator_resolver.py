@@ -9,6 +9,7 @@ OPERATOR_PLUS = Operator("+", arity=2, precedence=100, fixity="infix")
 OPERATOR_UNARY_MINUS = Operator("-", arity=1, precedence=100, fixity="prefix")
 OPERATOR_COLON = Operator(":", arity=1, precedence=100, fixity="postfix")
 OPERATOR_COLON_2 = Operator(":", arity=2, precedence=100, fixity="infix")
+OPERATOR_POWER = Operator("**", arity=2, precedence=500, fixity="infix")
 
 
 class DummyOperatorResolver(OperatorResolver):
@@ -19,6 +20,7 @@ class DummyOperatorResolver(OperatorResolver):
             OPERATOR_UNARY_MINUS,
             OPERATOR_COLON,
             OPERATOR_COLON_2,
+            OPERATOR_POWER,
         ]
 
 
@@ -31,8 +33,29 @@ class TestOperatorResolver:
         assert list(resolver.resolve(Token("+")))[0][1][0] is OPERATOR_PLUS
         assert list(resolver.resolve(Token("-")))[0][1][0] is OPERATOR_UNARY_MINUS
 
+        # Greedy longest-match splitting for compound operators
+        resolved = list(resolver.resolve(Token("+-")))
+        assert [ops[0] for _, ops in resolved] == [OPERATOR_PLUS, OPERATOR_UNARY_MINUS]
+
+        resolved = list(resolver.resolve(Token("**-")))
+        assert [ops[0] for _, ops in resolved] == [OPERATOR_POWER, OPERATOR_UNARY_MINUS]
+
         with pytest.raises(FormulaSyntaxError, match=re.escape("Unknown operator '&'")):
             list(resolver.resolve(Token("&")))
+        with pytest.raises(
+            FormulaSyntaxError, match=re.escape("Unknown operator '&&'")
+        ):
+            list(resolver.resolve(Token("&&")))
+        with pytest.raises(FormulaSyntaxError, match=re.escape("Unknown operator '$'")):
+            list(resolver.resolve(Token("+$")))
+
+    def test_translate_operator_symbol(self):
+        class TranslatingResolver(DummyOperatorResolver):
+            def _translate_symbol(self, symbol: str) -> str:
+                return symbol.replace("++", "+")
+
+        resolved = list(TranslatingResolver().resolve(Token("++-")))
+        assert [ops[0] for _, ops in resolved] == [OPERATOR_PLUS, OPERATOR_UNARY_MINUS]
 
     def test_operator_table_ordering(self):
         op_nullary = Operator("?", fixity="nullary")
