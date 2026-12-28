@@ -524,8 +524,8 @@ class DefaultOperatorResolver(OperatorResolver):
             Operator(
                 ".",
                 arity=0,
-                precedence=1000,
-                fixity="postfix",
+                fixity="nullary",
+                precedence=0,
                 to_terms=insert_unused_terms,
             ),
         ]

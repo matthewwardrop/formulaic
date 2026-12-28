@@ -33,3 +33,32 @@ class TestOperatorResolver:
 
         with pytest.raises(FormulaSyntaxError, match=re.escape("Unknown operator '&'")):
             list(resolver.resolve(Token("&")))
+
+    def test_operator_table_ordering(self):
+        op_nullary = Operator("?", fixity="nullary")
+        op_prefix_low = Operator("?", arity=1, precedence=-100, fixity="prefix")
+        op_prefix_high = Operator("?", arity=1, precedence=400, fixity="prefix")
+        op_postfix_1 = Operator("?", arity=1, precedence=50, fixity="postfix")
+        op_postfix_2 = Operator("?", arity=2, precedence=50, fixity="postfix")
+        op_infix = Operator("?", arity=2, precedence=10, fixity="infix")
+
+        class OverloadedResolver(OperatorResolver):
+            @property
+            def operators(self):
+                return [
+                    op_nullary,
+                    op_prefix_low,
+                    op_prefix_high,
+                    op_postfix_1,
+                    op_postfix_2,
+                    op_infix,
+                ]
+
+        assert OverloadedResolver().operator_table["?"] == [
+            op_infix,
+            op_postfix_2,
+            op_postfix_1,
+            op_prefix_high,
+            op_prefix_low,
+            op_nullary,
+        ]

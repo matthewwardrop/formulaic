@@ -131,6 +131,16 @@ FORMULA_TO_TERMS = {
     "-0": ["1"],
     "+x": ["1", "x"],
     "-x": ["1"],
+    "1 + -x": ["1"],
+    "a + -b": ["1", "a"],
+    "a + (-b)": ["1", "a"],
+    "a * -x": ["1", "a"],
+    "a * +x": ["1", "a", "x", "a:x"],
+    "a : -x": ["1"],
+    "a * b + c": ["1", "a", "b", "a:b", "c"],
+    "a * b - c": ["1", "a", "b", "a:b"],
+    "a * 0": ["1", "a"],
+    "a : 0": ["1"],
     # Quoting
     "`a|b~c*d`": ["1", "a|b~c*d"],
     "{a | b | c}": ["1", "a | b | c"],
@@ -205,22 +215,6 @@ class TestFormulaParser:
     def test_invalid_part_separation(self):
         with pytest.raises(FormulaParsingError):
             PARSER.get_terms("(a | b)")
-
-    def test_invalid_use_of_zero(self):
-        with pytest.raises(
-            FormulaSyntaxError,
-            match=re.escape(
-                "Operator `*` has insuffient arguments and/or is misplaced."
-            ),
-        ):
-            PARSER.get_terms("a * 0")
-        with pytest.raises(
-            FormulaSyntaxError,
-            match=re.escape(
-                "Operator `:` has insuffient arguments and/or is misplaced."
-            ),
-        ):
-            PARSER.get_terms("a : 0")
 
     def test_invalid_power(self):
         with pytest.raises(
