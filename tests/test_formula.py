@@ -266,6 +266,24 @@ class TestFormula:
         assert Formula("y ~ x").required_variables == {"x", "y"}
         assert Formula("y ~ Q('x')").required_variables == {"x", "y"}
         assert Formula("y ~ Q('x+!') + `z?!`").required_variables == {"x+!", "y", "z?!"}
+        assert Formula("scale(x)").required_variables == {"x"}
+        assert Formula("center(x) + bs(z, df=4) + poly(w, 2)").required_variables == {
+            "x",
+            "z",
+            "w",
+        }
+        assert Formula("y ~ center(Q('x'))").required_variables == {"x", "y"}
+        assert Formula("scale(center(bs(Q('x'), df=3)))").required_variables == {"x"}
+        assert Formula("{Q('x').fillna(0)}").required_variables == {"x"}
+        assert Formula("{scale(x).clip(0)}").required_variables == {"x"}
+        assert Formula("{Q('x').values}").required_variables == {"x"}
+        assert Formula("{center(Q('x').fillna(0))}").required_variables == {"x"}
+        assert Formula("y ~ Q(col_name)").required_variables == {"col_name", "y"}
+        assert Formula("{`a b`.fillna(0)}").required_variables == {"a b"}
+        assert Formula("Q(center(x))").required_variables == {"x"}
+        assert Formula(
+            "scale(y) ~ .", _context={"__formulaic_variables_available__": ["y", "x"]}
+        )._to_dict() == {"lhs": ["scale(y)"], "rhs": ["1", "x"]}
 
 
 class TestSimpleFormula:

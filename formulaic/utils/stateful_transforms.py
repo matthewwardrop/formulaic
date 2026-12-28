@@ -11,7 +11,7 @@ from typing import (
 
 from .code import format_expr, sanitize_variable_names
 from .layered_mapping import LayeredMapping
-from .variables import Variable, get_expression_variables
+from .variables import Variable, _get_dotted_name_parts, get_expression_variables
 
 if TYPE_CHECKING:
     from formulaic.model_spec import ModelSpec  # pragma: no cover
@@ -100,9 +100,8 @@ def stateful_transform(
         )
 
     wrapper.__is_stateful_transform__ = True  # type: ignore[attr-defined]
-    wrapper.get_required_variables = get_required_variables or (  # type: ignore[attr-defined]
-        lambda *args, **kwargs: ()
-    )
+    if get_required_variables is not None:
+        wrapper.get_required_variables = get_required_variables  # type: ignore[attr-defined]
     return wrapper
 
 
@@ -223,6 +222,37 @@ def stateful_eval(
     )  # nosec
 
 
+def _get_stateful_transform(node: ast.AST, env: Mapping) -> Callable | None:
+    """
+    Return the stateful transform callable enacted by a given `ast.Call` node
+    given the available symbols in `env`, or `None` if it is not a stateful
+    transform.
+
+    Args:
+        node: The AST node in question.
+        env: The current environment in which the node is evaluated. This is
+            used to look up the function handle so it can be inspected.
+
+    Returns:
+        The stateful transform callable if the node is a call to a stateful
+        transform, or `None` otherwise.
+    """
+    if not isinstance(node, ast.Call):
+        return None
+
+    parts = _get_dotted_name_parts(node.func)
+    if not parts or parts[0] not in env:
+        return None
+
+    obj: Any = env[parts[0]]
+    for attr in parts[1:]:
+        obj = getattr(obj, attr, None)
+        if obj is None:
+            return None
+
+    return obj if getattr(obj, "__is_stateful_transform__", False) else None
+
+
 def _is_stateful_transform(node: ast.AST, env: Mapping) -> bool:
     """
     Check whether a given ast.Call node enacts a stateful transform given
@@ -237,11 +267,4 @@ def _is_stateful_transform(node: ast.AST, env: Mapping) -> bool:
         `True` if the node is a call node and the callable associated with the
         node is a stateful transform. `False` otherwise.
     """
-    if not isinstance(node, ast.Call):
-        return False
-
-    try:
-        func = eval(compile(format_expr(node.func), "", "eval"), {}, env)  # nosec; Get function handle (assuming it exists in env)
-        return getattr(func, "__is_stateful_transform__", False)
-    except NameError:
-        return False
+    return _get_stateful_transform(node, env) is not None
