@@ -1237,6 +1237,30 @@ unless otherwise indicated.</p>
 <td style="text-align: center;"></td>
 </tr>
 <tr>
+<td style="text-align: right;"><code>+</code></td>
+<td style="text-align: center;">1</td>
+<td style="text-align: left;">Returns the current term unmodified (not very useful).</td>
+<td style="text-align: center;">✓</td>
+<td style="text-align: center;">✓<sup id="fnref:10"><a class="footnote-ref" href="#fn:10">10</a></sup></td>
+<td style="text-align: center;">✓</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>-</code></td>
+<td style="text-align: center;">1</td>
+<td style="text-align: left;">Negates a term (only implemented for 0, in which case it is replaced with <code>1</code>).</td>
+<td style="text-align: center;">✓</td>
+<td style="text-align: center;">✓<sup id="fnref2:10"><a class="footnote-ref" href="#fn:10">10</a></sup></td>
+<td style="text-align: center;">✓</td>
+</tr>
+<tr>
+<td style="text-align: right;">-----</td>
+<td style="text-align: center;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+</tr>
+<tr>
 <td style="text-align: right;"><code>:</code></td>
 <td style="text-align: center;">2</td>
 <td style="text-align: left;">Adds a new term that corresponds to the interaction of its operands (i.e. their elementwise product).</td>
@@ -1296,22 +1320,6 @@ unless otherwise indicated.</p>
 <td style="text-align: right;"><code>-</code></td>
 <td style="text-align: center;">2</td>
 <td style="text-align: left;">Removes a term from the set of features (if present).</td>
-<td style="text-align: center;">✓</td>
-<td style="text-align: center;">✓</td>
-<td style="text-align: center;">✓</td>
-</tr>
-<tr>
-<td style="text-align: right;"><code>+</code></td>
-<td style="text-align: center;">1</td>
-<td style="text-align: left;">Returns the current term unmodified (not very useful).</td>
-<td style="text-align: center;">✓</td>
-<td style="text-align: center;">✓</td>
-<td style="text-align: center;">✓</td>
-</tr>
-<tr>
-<td style="text-align: right;"><code>-</code></td>
-<td style="text-align: center;">1</td>
-<td style="text-align: left;">Negates a term (only implemented for 0, in which case it is replaced with <code>1</code>).</td>
 <td style="text-align: center;">✓</td>
 <td style="text-align: center;">✓</td>
 <td style="text-align: center;">✓</td>
@@ -1554,6 +1562,9 @@ and conventions of which you should be aware.</p>
 </li>
 <li id="fn:9">
 <p>Requires additional context to be passed in when directly using the <code>Formula</code> constructor. e.g. <code>Formula("y ~ .", _context={"__formulaic_variables_available__": ["x", "y", "z"]})</code>; or you can use <code>model_matrix</code>, <code>ModelSpec.get_model_matrix()</code>, or <code>FormulaMaterializer.get_model_matrix()</code> without further specification.&#160;<a class="footnote-backref" href="#fnref:9" title="Jump back to footnote 9 in the text">&#8617;</a></p>
+</li>
+<li id="fn:10">
+<p>In Patsy, unary <code>+</code> and <code>-</code> have the same precedence as binary <code>+</code> and <code>-</code> (below <code>*</code>, <code>/</code>, and <code>:</code>). Formulaic follows R's precedence, placing unary <code>+</code> and <code>-</code> between <code>:</code> and <code>**</code>/<code>^</code>.&#160;<a class="footnote-backref" href="#fnref:10" title="Jump back to footnote 10 in the text">&#8617;</a><a class="footnote-backref" href="#fnref2:10" title="Jump back to footnote 10 in the text">&#8617;</a></p>
 </li>
 </ol>
 </div>
