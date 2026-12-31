@@ -126,6 +126,37 @@ class TestModelSpec:
         assert model_spec.get_term_indices(["a", "a:A"]) == [1, 4, 5]
         assert model_spec.get_term_indices(["a:A", "a"], ordering="none") == [4, 5, 1]
 
+    def test_term_indices_lookup_with_colons(self):
+        df = pandas.DataFrame({"x": [1.0, 2.0, 3.0], "a": [1.0, 0.0, 1.0]})
+
+        ms_slice = Formula("x[0:3]").get_model_matrix(df).model_spec
+        slice_term = next(t for t in ms_slice.terms if t != "1")
+        assert repr(slice_term) == "x[0:3]"
+        assert repr(slice_term) in ms_slice.term_indices
+        assert ms_slice.term_indices["x[0:3]"] == [1]
+
+        ms_dict = (
+            Formula("x.replace({'a': 1})", _ordering="none")
+            .get_model_matrix(pandas.DataFrame({"x": ["a", "b", "a"]}))
+            .model_spec
+        )
+        dict_term = next(t for t in ms_dict.terms if t != "1")
+        assert repr(dict_term) in ms_dict.term_indices
+
+        ms_inter = Formula("x:a").get_model_matrix(df).model_spec
+        assert "a:x" in ms_inter.term_indices
+        assert "x:a" not in ms_inter.term_indices
+        assert ms_inter.term_indices["a:x"] == [1]
+        assert ms_inter.get_term_indices("x:a") == [0, 1]
+
+        df_bt = pandas.DataFrame({"a:b": [1.0, 2.0, 3.0], "x": [1.0, 0.0, 1.0]})
+        ms_bt = Formula("`a:b` + x:`a:b`").get_model_matrix(df_bt).model_spec
+        assert "`a:b`" in ms_bt.term_indices
+        assert "a:b" not in ms_bt.term_indices
+        assert ms_bt.term_indices["`a:b`"] == [1]
+        assert "`a:b`:x" in ms_bt.term_indices
+        assert ms_bt.term_indices["`a:b`:x"] == [2]
+
     def test_get_variable_indices(self, model_spec):
         assert model_spec.get_variable_indices("a") == [1, 4, 5]
         assert model_spec.get_variable_indices("A") == [2, 3, 4, 5]

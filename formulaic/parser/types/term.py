@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import re
 from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING, Any
 
@@ -17,19 +16,25 @@ class Term:
     A "term" is a product of "factors" (represented by `Factor`) instances, and
     a formula is made up of a sum of terms.
 
+    `Term` instances hash by their canonical (sorted-factor) string
+    representation (e.g. `"a:x"` or ``"`a:b`:x"``). Equality with another
+    `Term` is independent of factor order, while equality with a `str` matches
+    either the term's string representation as-is or its canonical
+    (sorted-factor) representation.
+
     Attributes:
         factors: The set of factors to be multiplied to form the term.
         origin: If this `Term` has been derived from another `Term`, for example
             in subformulae, a reference to the original term.
     """
 
-    FACTOR_MATCHER = re.compile(r"(?:^|(?<=:))(`?)(?P<factor>[^`]+?)\1(?=:|$)")
-
     def __init__(self, factors: Iterable[Factor], origin: Term | None = None):
         self.factors = tuple(dict.fromkeys(factors))
         self.origin = origin
-        self._factor_key = tuple(factor.expr for factor in sorted(self.factors))
-        self._hash = hash(":".join(self._factor_key))
+        self._repr = ":".join(repr(factor) for factor in self.factors)
+        self._factor_key = tuple(repr(factor) for factor in sorted(self.factors))
+        self._canonical_repr = ":".join(self._factor_key)
+        self._hash = hash(self._canonical_repr)
 
     @property
     def degree(self) -> int:
@@ -54,9 +59,7 @@ class Term:
         if isinstance(other, Term):
             return self._factor_key == other._factor_key
         if isinstance(other, str):
-            return self._factor_key == tuple(
-                sorted([m.group("factor") for m in self.FACTOR_MATCHER.finditer(other)])
-            )
+            return other == self._repr or other == self._canonical_repr
         return NotImplemented
 
     def __lt__(self, other: Any) -> bool:
@@ -75,4 +78,4 @@ class Term:
         return OrderedSet((self,))
 
     def __repr__(self) -> str:
-        return ":".join(repr(factor) for factor in self.factors)
+        return self._repr

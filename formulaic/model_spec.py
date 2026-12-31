@@ -195,9 +195,10 @@ class ModelSpec:
         """
         An ordered mapping of `Term` instances to the generated column indices.
 
-        Note: Since terms hash using their string representation, you can look
-        up elements of this mapping using the string representation of the
-        `Term`.
+        Note: Terms hash by their canonical (sorted-factor) string
+        representation (e.g. `"a:x"` or ``"`a:b`:x"``), so string lookups must
+        use that form. For order-independent lookup, pass a `Term` or use
+        `.get_term_indices()`.
         """
         slices = {}
         start = 0
@@ -245,9 +246,10 @@ class ModelSpec:
         the columns of the model matrix will subsample the model matrix down to
         those corresponding to each term.
 
-        Note: Since terms hash using their string representation, you can look
-        up elements of this mapping using the string representation of the
-        `Term`.
+        Note: Terms hash by their canonical (sorted-factor) string
+        representation (e.g. `"a:x"` or ``"`a:b`:x"``), so string lookups must
+        use that form. For order-independent lookup, pass a `Term` or use
+        `.get_term_indices()`.
         """
         return {
             k: slice(v[0], v[-1] + 1) if v else slice(0, 0)
@@ -442,7 +444,7 @@ class ModelSpec:
                 generated. Can be one of:
                     - an integer specifying a specific column index.
                     - a `Term` instance
-                    - a string representation of a term
+                    - a canonical (sorted-factor) string representation of a term (e.g. `"a:x"` or ``"`a:b`:x"``)
                     - a column name
         """
         if isinstance(columns_identifier, slice):
@@ -458,7 +460,7 @@ class ModelSpec:
                 )
             return term_slices[columns_identifier]
         if columns_identifier in term_slices:
-            return term_slices[columns_identifier]  # type: ignore # Terms hash equivalent to their string repr
+            return term_slices[columns_identifier]  # type: ignore # Terms hash equivalent to their canonical string repr
 
         column_indices = self.column_indices
         if columns_identifier in column_indices:
