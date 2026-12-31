@@ -98,6 +98,8 @@ def basis_spline(  # pylint: disable=dangerous-default-value  # always replaced 
     # Prepare and check arguments
     if df is not None and knots is not None:
         raise ValueError("You cannot specify both `df` and `knots`.")
+    if df is not None and df < 1:
+        raise ValueError("Invalid value for `df`. `df` must be a positive integer.")
 
     x = numpy.asarray(x)
 
@@ -145,7 +147,7 @@ def basis_spline(  # pylint: disable=dangerous-default-value  # always replaced 
     # Prepare knots
     if "knots" not in _state:
         knots = [] if knots is None else list(knots)
-        if df:
+        if df is not None:
             nknots = df - degree - (1 if include_intercept else 0)
             if nknots < 0:
                 raise ValueError(
