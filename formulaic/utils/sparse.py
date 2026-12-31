@@ -25,8 +25,12 @@ def categorical_encode_series_to_sparse_csc_matrix(
         encoding.
     """
 
-    series = pandas.Categorical(series, levels)
-    levels = list(levels or series.categories)
+    series = pandas.Categorical(series)
+    if levels is not None:
+        levels = list(levels)
+        series = series.set_categories(levels)
+    else:
+        levels = list(series.categories)
 
     if not levels:
         return levels, spsparse.csc_matrix((series.shape[0], 0))

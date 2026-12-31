@@ -154,7 +154,7 @@ def encode_contrasts(  # pylint: disable=dangerous-default-value  # always repla
                 " cast to nan, which will likely skew the results of your analyses.",
                 DataMismatchWarning,
             )
-        data = pandas.Series(pandas.Categorical(data, categories=levels))
+        data = pandas.Series(pandas.Categorical(data).set_categories(levels))
     else:
         data = pandas.Series(data).astype("category")
 
