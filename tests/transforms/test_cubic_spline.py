@@ -285,6 +285,20 @@ def test_statefulness():
     numpy.testing.assert_allclose(knots, [0.1, 0.3, 0.5, 0.7, 0.9])
 
 
+@pytest.mark.parametrize("df", [1, 2])
+def test_cyclic_cubic_spline_low_df(df):
+    from scipy.interpolate import CubicSpline
+
+    phase = np.linspace(0, 1, 101)
+    basis = model_matrix(f"0 + cc(phase, df={df})", pd.DataFrame({"phase": phase}))
+
+    knots = np.linspace(0, 1, df + 1)
+    values = np.eye(df)
+    expected = CubicSpline(knots, np.vstack([values, values[0]]), bc_type="periodic")
+    np.testing.assert_allclose(basis.sum(axis=1), 1)
+    np.testing.assert_allclose(basis, expected(phase), atol=1e-12)
+
+
 def test_cubic_spline_edges():
     data = numpy.array([0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9])
     data2d = data[:, None]
