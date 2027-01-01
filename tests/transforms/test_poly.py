@@ -210,3 +210,11 @@ class TestPoly:
             r_reference,
             equal_nan=True,
         )
+
+    @pytest.mark.parametrize(
+        "values,degree",
+        [([0.1, 0.2, 0.3, 0.1], 3), ([1.0, 2.0, 3.0, 1.0], 3), ([0.0, 1.0, 0.0], 2)],
+    )
+    def test_too_few_distinct_values(self, values, degree):
+        with pytest.raises(ValueError, match="distinct values"):
+            poly(numpy.array(values), degree=degree, _state={})
