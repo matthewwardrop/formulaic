@@ -89,6 +89,10 @@ def poly(  # pylint: disable=dangerous-default-value  # always replaced by state
 
     if alpha is None:
         training = True
+        if 0 < numpy.unique(x).size <= degree:
+            raise ValueError(
+                "`degree` must be less than the number of distinct values of `x`."
+            )
         alpha = {}
         norms2 = {}
 
