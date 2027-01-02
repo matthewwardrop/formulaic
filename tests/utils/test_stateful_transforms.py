@@ -74,6 +74,33 @@ def test_stateful_eval():
         )
 
 
+def test_stateful_eval_keyword_column_reuses_state():
+    # A column named like a Python keyword (e.g. `class`) must reuse the
+    # state trained on the first evaluation, not silently retrain.
+    state = {}
+    assert (
+        stateful_eval(
+            "dummy_transform(`class`)",
+            {"dummy_transform": dummy_transform, "class": 1},
+            None,
+            state,
+            None,
+        )
+        == 1
+    )
+    assert (
+        stateful_eval(
+            "dummy_transform(`class`)",
+            {"dummy_transform": dummy_transform, "class": 2},
+            None,
+            state,
+            None,
+        )
+        == 1
+    )
+    assert list(state) == ["dummy_transform(class_1)"]
+
+
 def test_stateful_eval_variable_name_sanitization():
     assert (
         stateful_eval(
