@@ -39,3 +39,15 @@ def test_sanitize_variable_names_keywords_and_empty():
     expr_log = sanitize_variable_names("log(`class`)", env_log, aliases_log)
     assert expr_log.startswith("log( class_")
     assert eval(expr_log, {"log": lambda v: v + 1}, env_log) == 11
+
+
+def test_sanitize_variable_name_is_deterministic():
+    # The same name must sanitize to the same alias on every call, since the
+    # alias is part of stateful transform state keys.
+    assert sanitize_variable_name("class", {"class": 1}, reserved_names=()) == "class_1"
+    assert sanitize_variable_name("class", {"class": 2}, reserved_names=()) == "class_1"
+    # Collisions with existing names get the next free numeric suffix.
+    env = {"a_b": 1, "a-b": 2}
+    assert sanitize_variable_name("a-b", env, reserved_names=()) == "a_b_1"
+    env = {"a_b": 1, "a_b_1": 2, "a-b": 3}
+    assert sanitize_variable_name("a-b", env, reserved_names=()) == "a_b_2"
