@@ -3,8 +3,6 @@ import keyword
 import re
 from collections.abc import Container, MutableMapping
 
-import numpy
-
 from .iterators import peekable_iter
 
 # Expression formatting
@@ -104,14 +102,15 @@ def sanitize_variable_name(
     if base_name[0].isdigit():
         base_name = "_" + base_name
 
-    # Verify new name is not in env already, and if not add a random suffix.
+    # Verify new name is not in env already, and if not add a numeric suffix.
+    # The suffix must be deterministic: the sanitized name ends up in
+    # stateful transform state keys, so a random alias would make trained
+    # state unfindable when the same formula is evaluated on new data.
     new_name = template.format(base_name)
+    suffix = 1
     while new_name in env or new_name in reserved_names or keyword.iskeyword(new_name):
-        new_name = template.format(
-            base_name
-            + "_"
-            + "".join(numpy.random.choice(list("abcefghiklmnopqrstuvwxyz"), 10))
-        )
+        new_name = template.format(f"{base_name}_{suffix}")
+        suffix += 1
 
     # Reuse the value for `name` for `new_name` also.
     if name in env:
